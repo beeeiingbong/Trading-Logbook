@@ -1,0 +1,2467 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap");
+
+:root {
+  --bg: #050d1a;
+  --card-bg: rgba(255, 255, 255, 0.04);
+  --card-border: rgba(255, 255, 255, 0.1);
+  --text: #f0f8ff;
+  --muted: rgba(160, 200, 255, 0.55);
+  --accent-1: #00c8ff;
+  --accent-2: #7c3aed;
+  --glass-shadow: 0 32px 64px rgba(0, 0, 0, 0.5);
+  /* FIX: tells the browser which palette to use for native UI it renders
+     itself — the date-picker's typed value & calendar icon, number-input
+     spinner arrows, select dropdowns, checkboxes, scrollbars. Without
+     this, those pieces fall back to the OS/browser default (usually
+     light), which is why date/number field text disappeared specifically
+     in dark mode: black native text on our dark input background. */
+  color-scheme: dark;
+}
+
+.light-theme {
+  --bg: #f4f7fb;
+  --card-bg: rgba(2, 6, 23, 0.04);
+  --card-border: rgba(2, 6, 23, 0.08);
+  --text: #021124;
+  --muted: rgba(2, 18, 36, 0.55);
+  color-scheme: light;
+}
+
+.dark-theme {
+  --bg: #0b1120;
+  --card-bg: rgba(255, 255, 255, 0.06);
+  --card-border: rgba(255, 255, 255, 0.1);
+  --text: #f1f5f9;
+  --muted: rgba(241, 245, 249, 0.6);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  /* FIX: was `height: 100%`, which — combined with .tl-root's
+     `height: 100vh; overflow: hidden` — locked the whole page to
+     exactly one screen and clipped anything taller than that.
+     min-height lets the document grow and scroll naturally. */
+  min-height: 100%;
+}
+
+body {
+  overflow-x: hidden; /* keep the blurred orbs from causing sideways scroll */
+}
+
+.tl-root {
+  font-family: "Inter", sans-serif;
+  min-height: 100vh; /* FIX: was `height: 100vh` — hard-capped the box */
+  background: var(--bg);
+  position: relative;
+  overflow-x: hidden; /* FIX: was `overflow: hidden` — was blocking vertical scroll too */
+  overflow-y: visible;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.35;
+  animation: drift 8s ease-in-out infinite alternate;
+  pointer-events: none; /* FIX: large blurred circles were sitting above
+                            the form and could intercept clicks/drags */
+  z-index: 0;
+}
+.orb-1 {
+  width: 380px;
+  height: 380px;
+  background: radial-gradient(circle, #00e5ff, #006eff);
+  top: -80px;
+  left: -80px;
+  animation-delay: 0s;
+}
+.orb-2 {
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle, #7c3aed, #c026d3);
+  bottom: -60px;
+  right: -60px;
+  animation-delay: -3s;
+}
+.orb-3 {
+  width: 220px;
+  height: 220px;
+  background: radial-gradient(circle, #10b981, #0ea5e9);
+  bottom: 80px;
+  left: 80px;
+  animation-delay: -5s;
+  opacity: 0.25;
+}
+
+@keyframes drift {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  100% {
+    transform: translate(20px, 15px) scale(1.08);
+  }
+}
+
+.grid-overlay {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0, 200, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 200, 255, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+}
+
+.bg-chart {
+  position: absolute;
+  bottom: 40px;
+  left: 0;
+  right: 0;
+  opacity: 0.08;
+  pointer-events: none;
+  width: 100%;
+  max-width: 1000px;
+}
+
+.ticker-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: rgba(0, 200, 255, 0.07);
+  border-bottom: 1px solid rgba(0, 200, 255, 0.15);
+  padding: 8px 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ticker-inner {
+  display: inline-block;
+  animation: scroll-ticker 22s linear infinite;
+}
+.ticker-item {
+  display: inline-block;
+  margin: 0 28px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  font-weight: 500;
+}
+.ticker-item .sym {
+  color: rgba(160, 200, 255, 0.7);
+}
+.ticker-item .up {
+  color: #22d37e;
+}
+.ticker-item .dn {
+  color: #f87171;
+}
+
+@keyframes scroll-ticker {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.glass-card {
+  position: relative;
+  width: 100%;
+  max-width: 760px;
+  background: var(--card-bg);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid var(--card-border);
+  border-radius: 24px;
+  padding: 32px;
+  box-shadow:
+    0 0 0 1px rgba(0, 200, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    var(--glass-shadow);
+  color: var(--text);
+  /* FIX: give the card room to breathe within the viewport and its
+     own scroll if it's ever still taller than the screen (e.g. very
+     short/landscape windows), instead of relying on the page-level
+     scroll alone. */
+  max-height: calc(100vh - 48px);
+  /* overflow-y: auto; */
+  z-index: 1;
+  margin: 24px 0;
+}
+
+.trade-form-panel {
+  position: relative;
+  overflow: visible; /* FIX: was `hidden`, which could clip the mental-state
+                         grid outlines/focus rings and the lightbox trigger area */
+  padding: 32px;
+  border-radius: 24px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow:
+    0 0 0 1px rgba(0, 200, 255, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    var(--glass-shadow);
+}
+
+.trade-form-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 26px;
+}
+
+.trade-form-title {
+  font-size: 1.5rem;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.trade-form-subtitle {
+  font-size: 0.75rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.trade-form-hero-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-icon-circle {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: rgba(0, 200, 255, 0.12);
+  color: #b5f3ff;
+  font-size: 1.1rem;
+}
+
+.alert-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.04);
+  margin-bottom: 18px;
+}
+
+.alert-success {
+  border-color: rgba(34, 211, 122, 0.25);
+  background: rgba(16, 185, 129, 0.08);
+  color: #9bf6c5;
+}
+
+.alert-error {
+  border-color: rgba(248, 113, 113, 0.25);
+  background: rgba(244, 63, 94, 0.08);
+  color: #fecaca;
+}
+
+.alert-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font-size: 1rem;
+}
+
+.alert-copy {
+  flex: 1;
+}
+
+.alert-label {
+  font-size: 0.62rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: inherit;
+  margin-bottom: 4px;
+}
+
+.alert-text {
+  font-size: 0.85rem;
+  color: inherit;
+}
+
+.icon-button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.icon-close {
+  font-size: 1rem;
+}
+
+.trade-form-grid {
+  display: grid;
+  gap: 20px;
+}
+
+.split-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.split-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0; /* FIX: flex/grid children need this or long unbroken
+                   text (e.g. long instrument names) can force overflow */
+}
+
+.input-with-icon {
+  position: relative;
+}
+
+.input-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.glass-input {
+  width: 100%;
+  padding: 14px 16px 14px 40px;
+  border-radius: 16px;
+  border: 1px solid var(--card-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  outline: none;
+  font: inherit; /* FIX: <input>/<textarea> don't inherit font by default,
+                    so numbers/date fields looked visually inconsistent */
+}
+
+.glass-input::placeholder {
+  color: var(--muted);
+}
+
+/* FIX: when the browser autofills a field (very likely on "Instrument
+   Name", since it's a plain text field browsers love to remember), it
+   forces its own opaque white-ish background + black text via an
+   internal !important-level style that plain `background`/`color` can't
+   touch. In dark mode that's black text on a now-white box — unreadable
+   against the dark UI around it. The trick: use an absurdly long
+   background-color transition delay to stall the browser's own paint,
+   and `-webkit-text-fill-color` (which *does* override autofill) to
+   force our theme's text color back. */
+.glass-input:-webkit-autofill,
+.glass-input:-webkit-autofill:hover,
+.glass-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  transition: background-color 600000s ease-in-out 0s;
+  caret-color: var(--text);
+}
+
+.quick-assets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quick-pill {
+  font-size: 0.65rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 8px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.quick-pill.active {
+  background: rgba(0, 200, 255, 0.16);
+  border-color: rgba(0, 200, 255, 0.28);
+  color: #d2f8ff;
+}
+
+.button-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pill-button {
+  padding: 14px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pill-button.selected {
+  background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
+  border-color: transparent;
+  color: var(--text);
+}
+
+.pill-button.selected.long {
+  box-shadow: 0 18px 30px rgba(0, 200, 255, 0.12);
+}
+
+.pill-button.selected.short {
+  box-shadow: 0 18px 30px rgba(124, 58, 237, 0.12);
+}
+
+.outcome-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.profit-win {
+  color: #22c55e;
+  border-color: rgba(34, 197, 94, 0.3);
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.profit-loss {
+  color: #fb7185;
+  border-color: rgba(248, 113, 113, 0.3);
+  background: rgba(248, 113, 113, 0.08);
+}
+
+.flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.small-counter {
+  font-size: 0.7rem;
+  color: var(--muted);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.mental-state-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.mental-state-pill {
+  min-height: 88px;
+  border-radius: 20px;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  padding: 14px;
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    background 180ms ease;
+}
+
+.mental-state-pill:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.mental-state-pill.selected {
+  border-style: solid;
+  background: rgba(0, 200, 255, 0.1);
+}
+
+.mental-state-pill.cyan.selected {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.mental-state-pill.emerald.selected {
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.mental-state-pill.violet.selected {
+  background: rgba(167, 139, 250, 0.12);
+}
+
+.mental-state-pill.sky.selected {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.mental-state-pill.amber.selected {
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.mental-state-pill.purple.selected {
+  background: rgba(139, 92, 246, 0.12);
+}
+
+.mental-state-pill.rose.selected {
+  background: rgba(251, 113, 133, 0.12);
+}
+
+.emoji {
+  font-size: 1.4rem;
+}
+
+.upload-dropzone {
+  border-radius: 20px;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  padding: 22px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  text-align: center;
+  cursor: pointer;
+}
+
+.upload-dropzone.dragging {
+  background: rgba(0, 200, 255, 0.12);
+  border-color: rgba(0, 200, 255, 0.4);
+}
+
+.upload-icon {
+  display: block;
+  margin: 0 auto 10px;
+  font-size: 2rem;
+}
+
+.upload-hint {
+  font-size: 0.72rem;
+}
+
+.thumbnail-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.thumb-card {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  aspect-ratio: 1 / 1; /* FIX: cards had no explicit height, so with
+                           object-fit:cover on the <img> they could
+                           collapse to 0 height and look broken */
+}
+
+.thumb-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block; /* FIX: removes the few px of inline-image gap under the thumb */
+}
+
+.thumb-remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border: none;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  border-radius: 999px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.thumb-remove-icon {
+  font-size: 0.85rem;
+}
+
+.thumb-badge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  font-size: 0.65rem;
+}
+
+.textarea-input {
+  min-height: 120px;
+  resize: vertical; /* FIX: textarea had no resize behavior specified */
+}
+
+.button-row {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.button-secondary,
+.button-primary {
+  border: none;
+  border-radius: 16px;
+  padding: 16px 24px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex: 1 1 160px; /* FIX: on narrow screens the two buttons now wrap/grow
+                      evenly instead of shrinking to their text width */
+}
+
+.button-secondary {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.button-primary {
+  background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
+  color: var(--text);
+}
+
+.form-footnote {
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-align: center;
+  margin-top: 16px;
+}
+
+.link-text {
+  color: var(--accent-1);
+  text-decoration: underline;
+}
+
+.lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.9);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow-y: auto; /* FIX: very large images on short screens are now
+                        scrollable instead of just clipped */
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: white;
+  border-radius: 999px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.lightbox-backdrop img {
+  max-width: 100%;
+  max-height: 90vh;
+  border-radius: 24px;
+  object-fit: contain;
+}
+
+@media (max-width: 900px) {
+  .split-2,
+  .split-4,
+  .mental-state-grid {
+    grid-template-columns: 1fr;
+  }
+  .thumbnail-grid {
+    grid-template-columns: repeat(
+      3,
+      minmax(0, 1fr)
+    ); /* FIX: 5 fixed columns
+      were squeezing thumbnails to slivers on tablets/phones */
+  }
+}
+
+@media (max-width: 640px) {
+  .trade-form-panel {
+    padding: 22px;
+  }
+  .trade-form-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .thumbnail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .button-row {
+    flex-direction: column; /* FIX: full-width stacked buttons on phones */
+  }
+  .button-secondary,
+  .button-primary {
+    flex: 1 1 auto;
+  }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 32px;
+}
+.brand-icon {
+  width: 38px;
+  height: 38px;
+  background: linear-gradient(135deg, #00c8ff, #7c3aed);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.brand-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.brand-name {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+.brand-sub {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.headline {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+.subline {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 400;
+  margin-bottom: 32px;
+  line-height: 1.5;
+}
+
+.mini-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 28px;
+}
+.stat-chip {
+  background: rgba(0, 200, 255, 0.06);
+  border: 1px solid rgba(0, 200, 255, 0.12);
+  border-radius: 10px;
+  padding: 10px 12px;
+  text-align: center;
+}
+.stat-val {
+  font-size: 14px;
+  font-weight: 600;
+  color: #e2f5ff;
+  letter-spacing: -0.01em;
+}
+.stat-val.green {
+  color: #22d37e;
+}
+.stat-val.red {
+  color: #f87171;
+}
+.stat-lbl {
+  font-size: 10px;
+  color: rgba(160, 200, 255, 0.45);
+  margin-top: 3px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.divider hr {
+  flex: 1;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.divider span {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+button.pin-btn.tgl {
+  position: relative;
+  left: -0.75rem;
+}
+
+.pin-form {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.pin-input {
+  width: 140px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: transparent;
+  color: var(--text);
+  font-size: 18px;
+  text-align: center;
+}
+.pin-input::placeholder {
+  color: var(--muted);
+}
+.pin-btn {
+  /* position: relative;
+  left: -1em; */
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 60px;
+  height: 34px;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ccc;
+  -webkit-transition: 0.4s;
+  transition: 0.4s;
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 26px;
+  width: 26px;
+  left: 4px;
+  bottom: 4px;
+  background-color: white;
+  -webkit-transition: 0.4s;
+  transition: 0.4s;
+}
+
+input:checked + .slider {
+  background-color: #2196f3;
+}
+
+input:focus + .slider {
+  box-shadow: 0 0 1px #2196f3;
+}
+
+input:checked + .slider:before {
+  -webkit-transform: translateX(26px);
+  -ms-transform: translateX(26px);
+  transform: translateX(26px);
+}
+
+/* Rounded sliders */
+.slider.round {
+  border-radius: 34px;
+}
+
+.slider.round:before {
+  border-radius: 50%;
+}
+
+.theme-toggle {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  color: var(--text);
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  z-index: 1200;
+}
+
+@media (max-width: 640px) {
+  .glass-card {
+    padding: 20px;
+    border-radius: 18px;
+    max-height: calc(100vh - 32px);
+  }
+  .headline {
+    font-size: 20px;
+  }
+  .pin-input {
+    width: 100px;
+    font-size: 16px;
+  }
+}
+
+.terms {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.6;
+  margin-top: 20px;
+}
+.terms a {
+  color: var(--accent-1);
+  text-decoration: none;
+}
+.terms a:hover {
+  opacity: 0.9;
+}
+
+.float-badge {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  animation: float-anim 5s ease-in-out infinite alternate;
+}
+.float-badge .fb-sym {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(160, 200, 255, 0.7);
+  letter-spacing: 0.04em;
+}
+.float-badge .fb-val {
+  font-size: 12px;
+  font-weight: 600;
+  color: #e2f5ff;
+}
+.float-badge .fb-chg {
+  font-size: 10px;
+  font-weight: 500;
+}
+.float-badge .up {
+  color: #22d37e;
+}
+.float-badge .dn {
+  color: #f87171;
+}
+
+.fb-btc {
+  top: 90px;
+  right: 16px;
+  animation-delay: 0s;
+}
+.fb-eth {
+  top: 155px;
+  left: 16px;
+  animation-delay: -2s;
+}
+.fb-sp {
+  bottom: 100px;
+  right: 12px;
+  animation-delay: -3.5s;
+}
+
+@keyframes float-anim {
+  0% {
+    transform: translateY(0px);
+  }
+  100% {
+    transform: translateY(-8px);
+  }
+}
+
+/* Shared section styling for new views */
+.section-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+.section-tag {
+  text-transform: uppercase;
+  font-size: 0.65rem;
+  letter-spacing: 0.24em;
+  color: #22d3ee;
+  font-weight: 700;
+}
+.section-title {
+  font-size: 1.9rem;
+  font-weight: 800;
+  color: var(--text);
+  margin: 0;
+  line-height: 1.1;
+}
+.section-copy {
+  color: rgba(241, 245, 249, 0.65);
+  margin: 0;
+  max-width: 720px;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+
+.empty-panel {
+  border: 1px dashed rgba(255, 255, 255, 0.15);
+  padding: 42px 32px;
+  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.02);
+  text-align: center;
+}
+.empty-panel h3 {
+  margin: 16px 0 8px;
+  color: var(--text);
+  font-size: 1rem;
+}
+.empty-panel p {
+  color: rgba(241, 245, 249, 0.65);
+  margin: 0;
+  font-size: 0.92rem;
+}
+.empty-icon {
+  width: 44px;
+  height: 44px;
+  color: rgba(255, 255, 255, 0.25);
+  margin-bottom: 14px;
+}
+
+.analytics-grid,
+.reports-grid {
+  display: grid;
+  gap: 24px;
+}
+.analytics-view {
+  display: flex;
+  flex-direction: column;
+}
+
+.analytics-grid {
+  grid-template-columns: 1.6fr 1fr;
+}
+/* FIX: with 3 flat chart-card children stacked in a single column, the
+   dashboard read as a pile of identical-width blocks with no hierarchy.
+   Explicit placement lets the equity curve lead full-width, then the win
+   ratio and psychology panels sit side by side underneath — same DOM
+   order, clearer visual grouping. */
+.analytics-grid .chart-large {
+  grid-column: 1 / -1;
+}
+.analytics-grid .chart-small {
+  grid-column: 2;
+  grid-row: 2;
+}
+.analytics-grid .mental-state-card {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.chart-card {
+  position: relative;
+  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 22px;
+  transition: border-color 200ms ease;
+}
+.chart-card:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.chart-large,
+.chart-small {
+  display: flex;
+  flex-direction: column;
+}
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+.chart-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--text);
+}
+.chart-icon {
+  width: 18px;
+  height: 18px;
+  color: #22d3ee;
+}
+.chart-subtitle,
+.chart-subtitle-alt {
+  font-size: 0.72rem;
+  color: rgba(241, 245, 249, 0.55);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+.chart-content {
+  min-height: 280px;
+}
+.chart-pie {
+  min-height: 260px;
+}
+.chart-badge {
+  background: rgba(34, 211, 238, 0.12);
+  color: #7dd3fc;
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.chart-badge.positive {
+  background: rgba(16, 185, 129, 0.12);
+  color: #6ee7b7;
+}
+.chart-badge.negative {
+  background: rgba(244, 63, 94, 0.12);
+  color: #fca5a5;
+}
+
+.tooltip-card {
+  background: rgba(9, 13, 22, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  padding: 12px;
+  color: #fff;
+  font-size: 0.78rem;
+}
+.tooltip-label {
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+.tooltip-small {
+  margin: 6px 0 0;
+  color: rgba(241, 245, 249, 0.7);
+  font-size: 0.75rem;
+}
+.tooltip-positive {
+  color: #22c55e;
+}
+.tooltip-negative {
+  color: #fb7185;
+}
+
+.pie-legend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.pie-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.legend-name {
+  font-size: 0.75rem;
+  color: var(--text);
+  font-weight: 700;
+}
+.legend-detail {
+  font-size: 0.72rem;
+  color: rgba(241, 245, 249, 0.65);
+}
+
+.mental-state-card {
+  padding: 24px;
+}
+.mental-state-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+.mental-state-list {
+  display: grid;
+  gap: 12px;
+}
+.mental-state-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid rgba(255, 255, 255, 0.12);
+  padding: 16px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.02);
+  transition: border-color 160ms ease;
+}
+.mental-state-item.positive {
+  border-left-color: rgba(34, 197, 94, 0.6);
+}
+.mental-state-item.negative {
+  border-left-color: rgba(251, 113, 133, 0.6);
+}
+
+/* FIX: .bar-chart-panel (the right-hand column of the psychology card,
+   holding the "Net Mindset P&L" label + bar chart) had no rules at all,
+   so it sat unaligned against .mental-state-list's own spacing. */
+.bar-chart-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.mental-state-meta {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.mental-state-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.mental-state-name {
+  color: var(--text);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.mental-state-subtitle {
+  color: rgba(241, 245, 249, 0.65);
+  font-size: 0.75rem;
+}
+.mental-state-score {
+  text-align: right;
+  min-width: 92px;
+}
+.mental-state-score.positive {
+  color: #22c55e;
+  font-weight: 700;
+}
+.mental-state-score.negative {
+  color: #fb7185;
+  font-weight: 700;
+}
+.mental-state-winrate {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.72rem;
+  color: rgba(241, 245, 249, 0.65);
+}
+
+.report-metrics-card h3,
+.report-insights-card h3,
+.asset-chart-card h3 {
+  margin: 0 0 18px;
+  font-size: 1rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.metric-card {
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 18px;
+}
+.metric-card span {
+  display: block;
+  color: rgba(241, 245, 249, 0.7);
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  margin-bottom: 8px;
+}
+.metric-card strong {
+  display: block;
+  font-size: 1.1rem;
+  line-height: 1.2;
+}
+.metric-card strong.positive {
+  color: #22c55e;
+}
+.metric-card strong.negative {
+  color: #fb7185;
+}
+.metric-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+.metric-chip {
+  flex: 1;
+  min-width: 170px;
+  border-radius: 20px;
+  padding: 14px 16px;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.metric-chip.positive {
+  background: rgba(16, 185, 129, 0.1);
+}
+.metric-chip.negative {
+  background: rgba(244, 63, 94, 0.1);
+}
+
+.report-insight {
+  display: flex;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.report-insight.alert {
+  border-color: rgba(244, 63, 94, 0.2);
+  background: rgba(244, 63, 94, 0.06);
+}
+.report-insight.success {
+  border-color: rgba(16, 185, 129, 0.2);
+  background: rgba(16, 185, 129, 0.06);
+}
+.insight-icon {
+  width: 30px;
+  height: 30px;
+  color: inherit;
+}
+.report-insight p {
+  margin: 6px 0 0;
+  color: rgba(241, 245, 249, 0.78);
+  font-size: 0.9rem;
+}
+
+.reports-view .reports-grid {
+  grid-template-columns: 1.5fr 0.9fr;
+}
+.reports-main,
+.reports-aside {
+  display: grid;
+  gap: 24px;
+}
+.asset-card {
+  display: grid;
+  gap: 12px;
+}
+.asset-card.positive-card {
+  border-color: rgba(16, 185, 129, 0.2);
+}
+.asset-card.negative-card {
+  border-color: rgba(244, 63, 94, 0.2);
+}
+.asset-label {
+  font-size: 0.72rem;
+  color: rgba(241, 245, 249, 0.7);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+.asset-name {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--text);
+}
+.asset-detail {
+  color: rgba(241, 245, 249, 0.65);
+  font-size: 0.85rem;
+}
+.asset-value {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text);
+}
+.asset-chart-wrapper {
+  min-height: 220px;
+}
+
+.calendar-panel {
+  display: grid;
+  gap: 24px;
+}
+.calendar-header {
+  align-items: center;
+}
+.calendar-switcher {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.month-button {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.month-label {
+  font-weight: 700;
+  color: var(--text);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.calendar-grid {
+  display: grid;
+  gap: 10px;
+}
+.day-names {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.day-cells {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.calendar-day-name {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: rgba(241, 245, 249, 0.6);
+}
+.calendar-cell {
+  min-height: 104px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 22px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  color: var(--text);
+}
+.calendar-cell.empty-cell {
+  background: transparent;
+  border: none;
+  cursor: default;
+}
+.calendar-cell-today {
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.3);
+}
+.calendar-cell-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.day-number {
+  font-weight: 700;
+}
+.day-badge {
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(241, 245, 249, 0.75);
+  background: rgba(255, 255, 255, 0.04);
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+.day-summary {
+  border-radius: 16px;
+  padding: 8px;
+  text-align: center;
+  font-weight: 700;
+}
+.day-profit-positive {
+  background: rgba(16, 185, 129, 0.08);
+  color: #22c55e;
+}
+.day-profit-negative {
+  background: rgba(244, 63, 94, 0.08);
+  color: #fb7185;
+}
+.day-profit-even {
+  background: rgba(56, 189, 248, 0.08);
+  color: #38bdf8;
+}
+.day-placeholder {
+  min-height: 24px;
+}
+.selected-day-panel {
+  position: relative;
+}
+.panel-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.day-trade-list {
+  display: grid;
+  gap: 14px;
+}
+.day-trade-card {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.day-trade-left {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+}
+.day-status {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  flex-shrink: 0;
+}
+.day-status.win {
+  background: rgba(16, 185, 129, 0.12);
+  color: #22c55e;
+}
+.day-status.loss {
+  background: rgba(244, 63, 94, 0.12);
+  color: #fb7185;
+}
+.day-status.even {
+  background: rgba(56, 189, 248, 0.12);
+  color: #38bdf8;
+}
+.day-trade-title {
+  font-weight: 700;
+  color: var(--text);
+}
+.day-trade-copy {
+  color: rgba(241, 245, 249, 0.65);
+  font-size: 0.85rem;
+}
+.day-trade-right {
+  text-align: right;
+  min-width: 170px;
+}
+.day-trade-price {
+  color: rgba(241, 245, 249, 0.7);
+  font-size: 0.82rem;
+}
+.day-trade-result.positive {
+  color: #22c55e;
+  font-weight: 700;
+}
+.day-trade-result.negative {
+  color: #fb7185;
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .reports-view .reports-grid,
+  .analytics-grid,
+  .reports-grid,
+  .mental-state-layout,
+  .calendar-grid.day-cells,
+  .calendar-grid.day-names,
+  .metrics-grid {
+    grid-template-columns: 1fr;
+  }
+  .pie-legend {
+    grid-template-columns: 1fr;
+  }
+  .selected-day-panel {
+    padding-top: 10px;
+  }
+  .analytics-grid .chart-large,
+  .analytics-grid .chart-small,
+  .analytics-grid .mental-state-card {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .section-header {
+    flex-direction: column;
+  }
+  .button-row {
+    flex-direction: column;
+  }
+  .trade-card-header,
+  .day-trade-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .day-trade-right {
+    text-align: left;
+  }
+  .calendar-grid.day-cells {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.card-accent {
+  position: absolute;
+  top: 0;
+  left: 20px;
+  right: 20px;
+  height: 2px;
+  background: linear-gradient(90deg, #00c8ff, #7c3aed, #00c8ff);
+  border-radius: 0 0 2px 2px;
+  opacity: 0.8;
+}
+
+.card-glow {
+  position: absolute;
+  inset: -1px;
+  border-radius: 25px;
+  background: transparent;
+  box-shadow: 0 0 40px 4px rgba(0, 200, 255, 0.08);
+  pointer-events: none;
+}
+
+/* App shell & sidebar */
+
+/* FIX: .tl-root and .app-shell land on the SAME element in Dashboard
+   (`className="tl-root app-shell"`), and .tl-root's centering rules
+   (align-items:center, justify-content:center, padding:24px — meant for
+   a single centered login-style card) were fighting .app-shell's
+   full-bleed row layout. That's what left dead space on the right and
+   let the sidebar drift instead of pinning to the edge. This two-class
+   selector has higher specificity than either rule alone, so it wins
+   reliably regardless of source order. */
+.tl-root.app-shell {
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 0;
+  height: 100vh;
+  min-height: 100vh;
+  overflow: hidden; /* the shell itself never scrolls — only .content-area does */
+}
+
+.app-shell {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+  align-items: stretch;
+}
+.sidebar {
+  width: 260px;
+  min-width: 64px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent);
+  border-right: 1px solid var(--card-border);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition:
+    width 220ms ease,
+    transform 200ms ease;
+  /* FIX: pin the sidebar to the full shell height and never let it
+     scroll with the page. Its own content scrolls internally as a
+     fallback if the nav list ever grows too tall for a short screen. */
+  height: 100vh;
+  flex-shrink: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+  z-index: 1000;
+}
+.sidebar.collapsed {
+  width: 72px;
+}
+
+/* FIX: .pin-btn has `position:relative; left:-1em`, a hack meant to make
+   a button look "attached" next to a PIN input on the login form. Reused
+   in the sidebar for the collapse toggle and logout button, that offset
+   just shifted them out of alignment (worse once the sidebar shrinks to
+   72px collapsed). Reset it back to normal flow inside the sidebar only —
+   the PIN-form usage elsewhere is untouched. */
+.sidebar .pin-btn {
+  position: static;
+  left: 0;
+  flex-shrink: 0;
+}
+
+.sidebar .sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* FIX: mobile/tablet drawer backdrop — click-outside-to-close for the
+   overlay sidebar. Hidden entirely on desktop. */
+.sidebar-backdrop {
+  display: none;
+}
+.brand-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brand-icon {
+  width: 38px;
+  height: 38px;
+  background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+  border-radius: 10px;
+}
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background 160ms ease,
+    transform 120ms ease;
+  font-family: inherit;
+}
+.nav-item:hover {
+  background: rgba(255, 255, 255, 0.03);
+  transform: translateY(-2px);
+}
+.nav-item .nav-icon {
+  width: 26px;
+  text-align: center;
+}
+.nav-item.active {
+  background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
+  color: var(--text);
+  font-weight: 600;
+}
+.sidebar-footer {
+  margin-top: auto;
+}
+
+.content-area {
+  flex: 1;
+  height: 100vh; /* FIX: was relying on stretch alone; being explicit
+                    makes this the one scrollable region in the shell */
+  /* FIX: top padding removed from here — see .topbar below for why */
+  padding: 0 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+  min-width: 0; /* flex children need this to allow shrinking instead of
+                    forcing the row wider than the viewport */
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky; /* keep the page title visible while the
+                        card content scrolls underneath it */
+  top: 0;
+  background: var(--bg);
+  z-index: 10;
+  /* FIX: .content-area used to own this top spacing as padding — but a
+     sticky child only sticks *inside* its container's padding box, so
+     that 24px strip at the very top of the scrollport belonged to
+     nobody's solid background. Scrolled-past form content was still
+     visible there, poking out above the title bar. Moving the spacing
+     onto .topbar itself means its own opaque background now extends
+     all the way to the true top edge of the scroll area — nothing can
+     show through above it anymore. */
+  padding: 24px 0 12px;
+  margin: 0 -24px;
+}
+.page-title {
+  margin: 0;
+  font-size: 20px;
+  color: var(--text);
+}
+.content-inner {
+  padding: 20px;
+  min-height: 400px;
+}
+
+/* FIX: .content-inner also carries .glass-card, which by default caps at
+   760px and gives itself its OWN max-height + overflow-y:auto. Nested
+   inside .content-area (which now owns the scrolling), that produced the
+   double/inner scrollbar you saw sitting mid-page instead of at the
+   window edge, and capped the card's width well short of the available
+   space — hence the big empty area on wide screens. This two-class
+   override lets it fill the content column (up to a comfortable reading
+   width, even on a 32" monitor) and scroll as part of the page, not on
+   its own. */
+.content-inner.glass-card {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  max-height: none;
+  overflow: visible;
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: min(260px, 82vw); /* FIX: fixed 260px was too wide on small phones */
+    z-index: 1000;
+    transform: translateX(0);
+  }
+  .sidebar.collapsed {
+    transform: translateX(-100%);
+  }
+  .theme-toggle {
+    top: 10px;
+    right: 10px;
+  }
+  .content-area {
+    padding: 0 16px 16px;
+  }
+  .topbar {
+    padding: 16px 0 10px;
+  }
+  .content-inner.glass-card {
+    max-width: 100%;
+  }
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 900; /* above content, below sidebar (1000) */
+  }
+}
+
+/* ==========================================================================
+   Trade History panel
+   The component (TradeHistory.jsx) previously referenced a large set of
+   classes — .trade-card, .trade-pill, .history-controls, .state-badges,
+   .image-grid, etc. — that had no rules anywhere in this file, so the
+   list rendered essentially unstyled. Everything below defines those
+   classes using the same tokens (--accent-1/--accent-2, --card-border,
+   --muted) and shapes (22–24px radii, glass surfaces) already used
+   throughout the rest of the app, so the history view now reads as part
+   of the same product instead of a bare, "dirty" fallback layout.
+   ========================================================================== */
+
+.section-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #7dd3fc;
+  margin-bottom: 8px;
+}
+
+.history-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.history-actions .button-secondary,
+.history-actions .button-primary,
+.history-actions .button-danger {
+  flex: 0 0 auto;
+  padding: 11px 18px;
+  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.button-danger {
+  border: 1px solid rgba(248, 113, 113, 0.25);
+  border-radius: 16px;
+  background: rgba(244, 63, 94, 0.08);
+  color: #fca5a5;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+.button-danger:hover {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(248, 113, 113, 0.4);
+}
+.button-danger.small {
+  padding: 9px 14px;
+  font-size: 0.72rem;
+  border-radius: 14px;
+}
+
+.icon-small {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.icon-medium {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.label-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+.label-icon.accent {
+  color: #7dd3fc;
+  opacity: 1;
+}
+
+/* Loading state */
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 64px 20px;
+  text-align: center;
+}
+.spinner-icon {
+  width: 30px;
+  height: 30px;
+  color: #22d3ee;
+  animation: tl-spin 800ms linear infinite;
+}
+@keyframes tl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.loading-copy {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* Error / retry (reuses .alert-banner / .alert-error from the trade form) */
+.retry-button {
+  margin-top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  font-size: 0.75rem;
+  flex: 0 0 auto;
+  width: auto;
+}
+
+/* Search + outcome filters */
+.history-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 22px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--card-border);
+}
+.search-input-wrapper {
+  position: relative;
+  flex: 1 1 220px;
+  min-width: 180px;
+  display: flex;
+  align-items: center;
+}
+.search-input-wrapper .search-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search-input {
+  width: 100%;
+  padding: 11px 14px 11px 38px;
+  border-radius: 14px;
+  border: 1px solid var(--card-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  outline: none;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+.search-input::placeholder {
+  color: var(--muted);
+}
+.search-input:focus {
+  border-color: rgba(0, 200, 255, 0.4);
+  background: rgba(0, 200, 255, 0.05);
+}
+
+.outcome-filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.filter-button {
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: all 160ms ease;
+  white-space: nowrap;
+}
+.filter-button:hover {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.filter-button.active {
+  background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
+  border-color: transparent;
+  color: #fff;
+}
+
+/* Trade list + cards */
+.trade-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.trade-card {
+  border-radius: 22px;
+  border: 1px solid var(--card-border);
+  background: rgba(255, 255, 255, 0.025);
+  overflow: hidden;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+.trade-card:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.trade-card.expanded {
+  border-color: rgba(0, 200, 255, 0.25);
+  background: rgba(0, 200, 255, 0.03);
+}
+
+.trade-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  cursor: pointer;
+}
+
+.trade-card-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.trade-pill {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+}
+.trade-pill.win {
+  background: rgba(34, 197, 94, 0.12);
+}
+.trade-pill.loss {
+  background: rgba(248, 113, 113, 0.12);
+}
+.trade-pill.even {
+  background: rgba(148, 163, 184, 0.12);
+}
+.trade-pill svg {
+  width: 18px;
+  height: 18px;
+}
+.trade-pill.win svg {
+  color: #22c55e;
+}
+.trade-pill.loss svg {
+  color: #fb7185;
+}
+.trade-pill.even svg {
+  color: #94a3b8;
+}
+
+.trade-card-title-group {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.trade-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+.trade-instrument {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trade-tag {
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.trade-tag.long {
+  background: rgba(0, 200, 255, 0.12);
+  color: #7dd3fc;
+}
+.trade-tag.short {
+  background: rgba(124, 58, 237, 0.16);
+  color: #c4b5fd;
+}
+.trade-card-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.trade-card-summary {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-shrink: 0;
+}
+.trade-summary-figures {
+  text-align: right;
+}
+.trade-profit {
+  font-size: 0.92rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.trade-profit.positive {
+  color: #22c55e;
+}
+.trade-profit.negative {
+  color: #fb7185;
+}
+.trade-percent {
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.trade-percent.positive {
+  color: rgba(34, 197, 94, 0.75);
+}
+.trade-percent.negative {
+  color: rgba(251, 113, 133, 0.75);
+}
+
+.expand-icon {
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.expand-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Expanded details */
+.trade-card-details {
+  padding: 18px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  border-top: 1px solid var(--card-border);
+}
+
+.detail-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.meta-item {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.meta-label {
+  font-size: 0.62rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.meta-value {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.detail-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.detail-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.detail-quote {
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: rgba(241, 245, 249, 0.85);
+  padding: 12px 14px;
+  border-left: 2px solid rgba(0, 200, 255, 0.35);
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 0 12px 12px 0;
+  font-style: italic;
+}
+
+.state-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.state-badge {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(124, 58, 237, 0.12);
+  border: 1px solid rgba(124, 58, 237, 0.22);
+  color: #d8b4fe;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.image-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 10px;
+}
+.image-thumb {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+  cursor: pointer;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.03);
+}
+.image-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 220ms ease;
+}
+.image-thumb:hover img {
+  transform: scale(1.06);
+}
+.image-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 8, 20, 0.45);
+  opacity: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  transition: opacity 160ms ease;
+}
+.image-thumb:hover .image-overlay {
+  opacity: 1;
+}
+
+.detail-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+.detail-footer-tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.footer-tag {
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  border: 1px solid var(--card-border);
+}
+.footer-tag.long {
+  color: #7dd3fc;
+  border-color: rgba(0, 200, 255, 0.2);
+}
+.footer-tag.short {
+  color: #c4b5fd;
+  border-color: rgba(124, 58, 237, 0.25);
+}
+.footer-tag.outcome-win {
+  color: #22c55e;
+  border-color: rgba(34, 197, 94, 0.25);
+}
+.footer-tag.outcome-loss {
+  color: #fb7185;
+  border-color: rgba(248, 113, 113, 0.25);
+}
+.footer-tag.outcome-even {
+  color: #94a3b8;
+}
+
+@media (max-width: 640px) {
+  .trade-card-header {
+    flex-wrap: wrap;
+  }
+  .trade-card-summary {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .history-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .detail-meta-grid {
+    grid-template-columns: 1fr;
+  }
+  .detail-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .detail-footer .button-danger {
+    width: 100%;
+    justify-content: center;
+  }
+}
