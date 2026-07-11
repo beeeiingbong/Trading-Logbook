@@ -75,10 +75,10 @@ export default function Dashboard({ theme, toggleTheme, onLogout }) {
       case "Calendar":
         return <CalendarView trades={trades} />;
       case "Reports":
-        return <ReportsView trades={trades} />;
+        return <ReportsView trades={trades} theme={theme} />;
       case "Analytics Dashboard":
       default:
-        return <AnalyticsView trades={trades} />;
+        return <AnalyticsView trades={trades} theme={theme} />;
     }
   };
 

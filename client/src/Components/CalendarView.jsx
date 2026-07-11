@@ -60,18 +60,47 @@ export default function CalendarView({ trades }) {
   for (let d = 1; d <= totalDaysInMonth; d += 1) calendarSlots.push(d);
 
   const getTradesForDay = (day) => {
-    const formattedMonth = String(currentMonth + 1).padStart(2, "0");
-    const formattedDay = String(day).padStart(2, "0");
-    const dateStr = `${currentYear}-${formattedMonth}-${formattedDay}`;
-    return trades.filter((t) => t.date === dateStr);
+    return trades.filter((t) => {
+      let d = null;
+      if (t.tradeDate) {
+        d = new Date(t.tradeDate);
+      } else if (t.date) {
+        d = new Date(t.date);
+      }
+      if (!d || isNaN(d.getTime())) return false;
+
+      // Handle "YYYY-MM-DD" string formats to avoid timezone shifts
+      const rawString =
+        typeof t.tradeDate === "string"
+          ? t.tradeDate
+          : typeof t.date === "string"
+            ? t.date
+            : "";
+      const match = rawString.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (match) {
+        const y = parseInt(match[1], 10);
+        const m = parseInt(match[2], 10) - 1; // 0-indexed month
+        const dNum = parseInt(match[3], 10);
+        return y === currentYear && m === currentMonth && dNum === day;
+      }
+
+      // Fallback to local timezone date components
+      return (
+        d.getFullYear() === currentYear &&
+        d.getMonth() === currentMonth &&
+        d.getDate() === day
+      );
+    });
   };
 
   const getDaySummary = (dayTrades) => {
     if (dayTrades.length === 0) return null;
-    const netProfit = dayTrades.reduce(
-      (sum, t) => sum + Number(t.profit || 0),
-      0,
-    );
+    const netProfit = dayTrades.reduce((sum, t) => {
+      const profitVal =
+        t.profit !== undefined ? t.profit : t.pnl !== undefined ? t.pnl : 0;
+      return sum + Number(profitVal || 0);
+    }, 0);
+
     let themeClass = "day-profit-positive";
     if (netProfit < 0) {
       themeClass = "day-profit-negative";
@@ -140,11 +169,19 @@ export default function CalendarView({ trades }) {
               today.getMonth() === currentMonth &&
               today.getFullYear() === currentYear;
 
+            const cellThemeClass = summary
+              ? summary.netProfit > 0
+                ? "calendar-cell-win"
+                : summary.netProfit < 0
+                  ? "calendar-cell-loss"
+                  : "calendar-cell-even"
+              : "";
+
             return (
               <button
                 key={`day-${dayNum}`}
                 type="button"
-                className={`calendar-cell ${summary ? "calendar-cell-active" : ""} ${isToday ? "calendar-cell-today" : ""}`}
+                className={`calendar-cell ${summary ? "calendar-cell-active" : ""} ${isToday ? "calendar-cell-today" : ""} ${cellThemeClass}`}
                 onClick={() =>
                   dayTrades.length > 0 &&
                   setSelectedDayTrades({ day: dayNum, trades: dayTrades })
@@ -160,7 +197,7 @@ export default function CalendarView({ trades }) {
                   <div className={`day-summary ${summary.themeClass}`}>
                     {" "}
                     {summary.netProfit >= 0 ? "+" : ""}$
-                    {Math.round(summary.netProfit).toLocaleString()}{" "}
+                    {Number(summary.netProfit.toFixed(2)).toLocaleString()}{" "}
                   </div>
                 ) : (
                   <div className="day-placeholder" />
@@ -193,10 +230,27 @@ export default function CalendarView({ trades }) {
           </div>
           <div className="day-trade-list">
             {selectedDayTrades.trades.map((trade) => {
-              const isWin = trade.outcome === "Win";
-              const isLoss = trade.outcome === "Loss";
+              const profitVal =
+                trade.profit !== undefined
+                  ? Number(trade.profit)
+                  : trade.pnl !== undefined
+                    ? Number(trade.pnl)
+                    : 0;
+              const pctVal =
+                trade.profitPercent !== undefined
+                  ? Number(trade.profitPercent)
+                  : trade.pnlPercentage !== undefined
+                    ? Number(trade.pnlPercentage)
+                    : 0;
+              const isWin = profitVal > 0;
+              const isLoss = profitVal < 0;
+              const displayType = (trade.type || "")
+                .toLowerCase()
+                .includes("long")
+                ? "Long"
+                : "Short";
               return (
-                <div key={trade.id} className="day-trade-card">
+                <div key={trade.id || trade._id} className="day-trade-card">
                   <div className="day-trade-left">
                     <div
                       className={
@@ -218,30 +272,29 @@ export default function CalendarView({ trades }) {
                     <div>
                       <div className="day-trade-title">{trade.instrument}</div>
                       <div className="day-trade-copy">
-                        {trade.type === "Buy/Long" ? "Long" : "Short"} •{" "}
-                        {trade.notes || "No notes written."}
+                        {displayType} • {trade.notes || "No notes written."}
                       </div>
                     </div>
                   </div>
                   <div className="day-trade-right">
                     <div className="day-trade-price">
-                      ${trade.entryPrice.toLocaleString()} → $
-                      {trade.exitPrice.toLocaleString()}
+                      ${Number(trade.entryPrice).toLocaleString()} → $
+                      {Number(trade.exitPrice).toLocaleString()}
                     </div>
                     <div
                       className={
-                        trade.profit >= 0
+                        profitVal >= 0
                           ? "day-trade-result positive"
                           : "day-trade-result negative"
                       }
                     >
-                      {trade.profit >= 0 ? "+" : ""}$
-                      {Number(trade.profit).toLocaleString(undefined, {
+                      {profitVal >= 0 ? "+" : ""}$
+                      {Number(profitVal).toLocaleString(undefined, {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                       })}{" "}
-                      · {trade.profitPercent >= 0 ? "+" : ""}
-                      {Number(trade.profitPercent).toFixed(2)}%
+                      · {pctVal >= 0 ? "+" : ""}
+                      {Number(pctVal).toFixed(2)}%
                     </div>
                   </div>
                 </div>

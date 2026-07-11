@@ -11,17 +11,32 @@ import {
 } from "recharts";
 import { FileText, TrendingUp, ShieldAlert, CheckCircle2 } from "lucide-react";
 
-export default function ReportsView({ trades }) {
+export default function ReportsView({ trades, theme }) {
+  const isLight = theme === "light";
+  const gridStroke = isLight
+    ? "rgba(2, 18, 36, 0.08)"
+    : "rgba(255, 255, 255, 0.08)";
+  const tickStroke = isLight
+    ? "rgba(2, 18, 36, 0.5)"
+    : "rgba(255, 255, 255, 0.35)";
+
+  const getPnl = (t) => {
+    if (!t) return 0;
+    const val =
+      t.profit !== undefined ? t.profit : t.pnl !== undefined ? t.pnl : 0;
+    return Number(val) || 0;
+  };
+
   const calculateMetrics = () => {
     if (trades.length === 0) return null;
 
-    const wins = trades.filter((t) => Number(t.profit) > 0);
-    const losses = trades.filter((t) => Number(t.profit) < 0);
+    const wins = trades.filter((t) => getPnl(t) > 0);
+    const losses = trades.filter((t) => getPnl(t) < 0);
     const totalTrades = trades.length;
     const winRate = totalTrades > 0 ? (wins.length / totalTrades) * 100 : 0;
 
-    const grossProfit = wins.reduce((sum, t) => sum + Number(t.profit), 0);
-    const grossLoss = losses.reduce((sum, t) => sum + Number(t.profit), 0);
+    const grossProfit = wins.reduce((sum, t) => sum + getPnl(t), 0);
+    const grossLoss = losses.reduce((sum, t) => sum + getPnl(t), 0);
     const netProfit = grossProfit + grossLoss;
     const profitFactor =
       Math.abs(grossLoss) > 0
@@ -55,12 +70,13 @@ export default function ReportsView({ trades }) {
     const map = {};
     trades.forEach((t) => {
       const symbol = t.instrument;
+      if (!symbol) return;
       if (!map[symbol]) {
         map[symbol] = { pnl: 0, count: 0, wins: 0 };
       }
-      map[symbol].pnl += Number(t.profit);
+      map[symbol].pnl += getPnl(t);
       map[symbol].count += 1;
-      if (t.outcome === "Win") map[symbol].wins += 1;
+      if (t.outcome === "Win" || getPnl(t) > 0) map[symbol].wins += 1;
     });
 
     return Object.entries(map)
@@ -68,56 +84,54 @@ export default function ReportsView({ trades }) {
         symbol,
         pnl: parseFloat(stats.pnl.toFixed(2)),
         count: stats.count,
-        winRate: Math.round((stats.wins / stats.count) * 100),
+        winRate:
+          stats.count > 0 ? Math.round((stats.wins / stats.count) * 100) : 0,
       }))
       .sort((a, b) => b.pnl - a.pnl);
   };
 
   const getComplianceInsights = () => {
+    // FOMO / Greedy Execution
     const fomoTrades = trades.filter((t) =>
-      (t.mentalStates || []).includes("FOMO"),
+      (t.mentalStates || []).includes("Greedy"),
     );
-    const revengeTrades = trades.filter((t) =>
-      (t.mentalStates || []).includes("Frustrated"),
+    // Fear / Hesitation Execution
+    const fearTrades = trades.filter((t) =>
+      (t.mentalStates || []).includes("Fear"),
     );
+    // Disciplined Execution
     const disciplinedTrades = trades.filter((t) =>
-      (t.mentalStates || []).some(
-        (label) => label === "Disciplined" || label === "Focused & Calm",
+      (t.mentalStates || []).some((label) =>
+        ["Focus", "Patience", "Calm", "Confidence", "Adapt"].includes(label),
       ),
     );
 
     const insights = [];
 
     if (fomoTrades.length > 0) {
-      const fomoPnl = fomoTrades.reduce((sum, t) => sum + Number(t.profit), 0);
+      const fomoPnl = fomoTrades.reduce((sum, t) => sum + getPnl(t), 0);
       insights.push({
         type: "alert",
-        title: "FOMO Friction Detected",
-        desc: `You logged ${fomoTrades.length} FOMO-style executions, producing $${fomoPnl.toLocaleString()}. Recommendation: wait for a retest or pullback before entering.`,
+        title: "FOMO & Greed Friction",
+        desc: `You logged ${fomoTrades.length} greed-biased execution(s), with net impact of ${fomoPnl >= 0 ? "+" : "-"}$${Math.abs(fomoPnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. Recommendation: Wait for clear setup triggers and stop chasing momentum past key levels.`,
       });
     }
 
-    if (revengeTrades.length > 0) {
-      const revengePnl = revengeTrades.reduce(
-        (sum, t) => sum + Number(t.profit),
-        0,
-      );
+    if (fearTrades.length > 0) {
+      const fearPnl = fearTrades.reduce((sum, t) => sum + getPnl(t), 0);
       insights.push({
         type: "alert",
-        title: "Revenge Execution Patterns",
-        desc: `Frustration-biased trades occurred ${revengeTrades.length} times, with net impact $${revengePnl.toLocaleString()}. Recommendation: stop trading after consecutive losses.`,
+        title: "Fear & Hesitation Friction",
+        desc: `Hesitation-biased trades occurred ${fearTrades.length} time(s), with net impact of ${fearPnl >= 0 ? "+" : "-"}$${Math.abs(fearPnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. Recommendation: Define risk boundaries before entering, and trust your pre-defined system.`,
       });
     }
 
     if (disciplinedTrades.length > 0) {
-      const discPnl = disciplinedTrades.reduce(
-        (sum, t) => sum + Number(t.profit),
-        0,
-      );
+      const discPnl = disciplinedTrades.reduce((sum, t) => sum + getPnl(t), 0);
       insights.push({
         type: "success",
         title: "Disciplined Trading Edge",
-        desc: `Disciplined mental states contributed +$${discPnl.toLocaleString()} across ${disciplinedTrades.length} trades. Keep following your plan.`,
+        desc: `Disciplined states (Focus, Calm, Patience, Confidence, Adapt) contributed ${discPnl >= 0 ? "+" : "-"}$${Math.abs(discPnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} across ${disciplinedTrades.length} execution(s). Keep up the process-driven behavior.`,
       });
     }
 
@@ -167,8 +181,8 @@ export default function ReportsView({ trades }) {
                     className={metrics.netProfit >= 0 ? "positive" : "negative"}
                   >
                     {" "}
-                    {metrics.netProfit >= 0 ? "+" : ""}$
-                    {metrics.netProfit.toLocaleString(undefined, {
+                    {metrics.netProfit >= 0 ? "+" : "-"}$
+                    {Math.abs(metrics.netProfit).toLocaleString(undefined, {
                       minimumFractionDigits: 2,
                       maximumFractionDigits: 2,
                     })}
@@ -189,8 +203,8 @@ export default function ReportsView({ trades }) {
                       metrics.expectancy >= 0 ? "positive" : "negative"
                     }
                   >
-                    {metrics.expectancy >= 0 ? "+" : ""}$
-                    {metrics.expectancy.toLocaleString(undefined, {
+                    {metrics.expectancy >= 0 ? "+" : "-"}$
+                    {Math.abs(metrics.expectancy).toLocaleString(undefined, {
                       minimumFractionDigits: 2,
                       maximumFractionDigits: 2,
                     })}
@@ -224,10 +238,16 @@ export default function ReportsView({ trades }) {
 
               <div className="metric-summary-row">
                 <div className="metric-chip positive">
-                  Gross Profits: +${metrics.grossProfit.toLocaleString()}
+                  Gross Profits: +$
+                  {metrics.grossProfit.toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                  })}
                 </div>
                 <div className="metric-chip negative">
-                  Gross Losses: -${Math.abs(metrics.grossLoss).toLocaleString()}
+                  Gross Losses: -$
+                  {Math.abs(metrics.grossLoss).toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                  })}
                 </div>
               </div>
             </div>
@@ -274,7 +294,10 @@ export default function ReportsView({ trades }) {
                   Win Rate {bestAsset.winRate}% · {bestAsset.count} trades
                 </div>
                 <div className="asset-value">
-                  +${bestAsset.pnl.toLocaleString()}
+                  {bestAsset.pnl >= 0 ? "+" : "-"}$
+                  {Math.abs(bestAsset.pnl).toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                  })}
                 </div>
               </div>
             )}
@@ -286,7 +309,10 @@ export default function ReportsView({ trades }) {
                   Win Rate {worstAsset.winRate}% · {worstAsset.count} trades
                 </div>
                 <div className="asset-value">
-                  ${worstAsset.pnl.toLocaleString()}
+                  {worstAsset.pnl >= 0 ? "+" : "-"}$
+                  {Math.abs(worstAsset.pnl).toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                  })}
                 </div>
               </div>
             )}
@@ -301,24 +327,29 @@ export default function ReportsView({ trades }) {
                     data={instrumentData}
                     margin={{ top: 8, right: 12, left: -12, bottom: 6 }}
                   >
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="rgba(255,255,255,0.08)"
-                    />
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
                     <XAxis
                       dataKey="symbol"
-                      stroke="rgba(255,255,255,0.35)"
+                      stroke={tickStroke}
                       tickLine={false}
+                      tick={{ fill: tickStroke, fontSize: 10 }}
                     />
-                    <YAxis stroke="rgba(255,255,255,0.35)" tickLine={false} />
+                    <YAxis
+                      stroke={tickStroke}
+                      tickLine={false}
+                      tick={{ fill: tickStroke, fontSize: 10 }}
+                    />
                     <Tooltip
                       formatter={(value) => [`$${value}`, "P&L"]}
                       contentStyle={{
-                        backgroundColor: "#090d16",
-                        border: "1px solid rgba(255,255,255,0.1)",
+                        backgroundColor: isLight ? "#ffffff" : "#090d16",
+                        border: isLight
+                          ? "1px solid rgba(2, 18, 36, 0.12)"
+                          : "1px solid rgba(255,255,255,0.1)",
                         borderRadius: "12px",
-                        color: "#fff",
+                        color: isLight ? "#021124" : "#fff",
                       }}
+                      itemStyle={{ color: isLight ? "#021124" : "#fff" }}
                     />
                     <Bar dataKey="pnl">
                       {instrumentData.map((entry) => (
@@ -326,10 +357,22 @@ export default function ReportsView({ trades }) {
                           key={entry.symbol}
                           fill={
                             entry.pnl >= 0
-                              ? "rgba(16, 185, 129, 0.45)"
-                              : "rgba(244, 63, 94, 0.45)"
+                              ? isLight
+                                ? "rgba(22, 163, 74, 0.45)"
+                                : "rgba(16, 185, 129, 0.45)"
+                              : isLight
+                                ? "rgba(220, 38, 38, 0.45)"
+                                : "rgba(244, 63, 94, 0.45)"
                           }
-                          stroke={entry.pnl >= 0 ? "#10b981" : "#f43f5e"}
+                          stroke={
+                            entry.pnl >= 0
+                              ? isLight
+                                ? "#16a34a"
+                                : "#10b981"
+                              : isLight
+                                ? "#dc2626"
+                                : "#f43f5e"
+                          }
                         />
                       ))}
                     </Bar>

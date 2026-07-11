@@ -44,7 +44,15 @@ const getDateLabel = (trade) => {
   return raw.$date ? raw.$date.split("T")[0] : "";
 };
 
-export default function AnalyticsView({ trades }) {
+export default function AnalyticsView({ trades, theme }) {
+  const isLight = theme === "light";
+  const gridStroke = isLight
+    ? "rgba(2, 18, 36, 0.08)"
+    : "rgba(255, 255, 255, 0.08)";
+  const tickStroke = isLight
+    ? "rgba(2, 18, 36, 0.5)"
+    : "rgba(255, 255, 255, 0.35)";
+
   const getEquityData = () => {
     if (trades.length === 0) return [];
     const sorted = [...trades].sort(
@@ -214,20 +222,24 @@ export default function AnalyticsView({ trades }) {
                       <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    stroke="rgba(255,255,255,0.08)"
-                  />
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
                   <XAxis
                     dataKey="tradeIndex"
-                    stroke="rgba(255,255,255,0.3)"
+                    stroke={tickStroke}
                     tickLine={false}
+                    tick={{ fill: tickStroke, fontSize: 11 }}
                   />
-                  <YAxis stroke="rgba(255,255,255,0.3)" tickLine={false} />
+                  <YAxis
+                    stroke={tickStroke}
+                    tickLine={false}
+                    tick={{ fill: tickStroke, fontSize: 11 }}
+                  />
                   <Tooltip
                     content={<CustomTooltip />}
                     cursor={{
-                      stroke: "rgba(255,255,255,0.15)",
+                      stroke: isLight
+                        ? "rgba(2, 18, 36, 0.15)"
+                        : "rgba(255, 255, 255, 0.15)",
                       strokeWidth: 1,
                     }}
                   />
@@ -272,11 +284,14 @@ export default function AnalyticsView({ trades }) {
                   <Tooltip
                     formatter={(value) => [`${value} trades`, "Count"]}
                     contentStyle={{
-                      backgroundColor: "#090d16",
-                      border: "1px solid rgba(255,255,255,0.1)",
+                      backgroundColor: isLight ? "#ffffff" : "#090d16",
+                      border: isLight
+                        ? "1px solid rgba(2, 18, 36, 0.12)"
+                        : "1px solid rgba(255, 255, 255, 0.1)",
                       borderRadius: "12px",
-                      color: "#fff",
+                      color: isLight ? "#021124" : "#fff",
                     }}
+                    itemStyle={{ color: isLight ? "#021124" : "#fff" }}
                   />
                 </PieChart>
               </ResponsiveContainer>
@@ -377,23 +392,30 @@ export default function AnalyticsView({ trades }) {
                     >
                       <CartesianGrid
                         strokeDasharray="3 3"
-                        stroke="rgba(255,255,255,0.08)"
+                        stroke={gridStroke}
                       />
                       <XAxis
                         dataKey="state"
-                        stroke="rgba(255,255,255,0.35)"
+                        stroke={tickStroke}
                         tickLine={false}
-                        tick={{ fontSize: 10 }}
+                        tick={{ fontSize: 10, fill: tickStroke }}
                       />
-                      <YAxis stroke="rgba(255,255,255,0.35)" tickLine={false} />
+                      <YAxis
+                        stroke={tickStroke}
+                        tickLine={false}
+                        tick={{ fill: tickStroke, fontSize: 10 }}
+                      />
                       <Tooltip
                         formatter={(value) => [`$${value}`, "Total P&L"]}
                         contentStyle={{
-                          backgroundColor: "#090d16",
-                          border: "1px solid rgba(255,255,255,0.1)",
+                          backgroundColor: isLight ? "#ffffff" : "#090d16",
+                          border: isLight
+                            ? "1px solid rgba(2, 18, 36, 0.12)"
+                            : "1px solid rgba(255, 255, 255, 0.1)",
                           borderRadius: "12px",
-                          color: "#fff",
+                          color: isLight ? "#021124" : "#fff",
                         }}
+                        itemStyle={{ color: isLight ? "#021124" : "#fff" }}
                       />
                       <Bar dataKey="totalPnl">
                         {mentalStateData.map((entry) => (
