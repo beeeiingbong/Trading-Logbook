@@ -227,6 +227,13 @@ const updateTrade = async (req, res) => {
       (file) => `/uploads/${file.filename}`,
     );
 
+    // client may provide an explicit list of mentalStateImages to keep (JSON string or array)
+    const providedImageList = req.body.mentalStateImages
+      ? Array.isArray(req.body.mentalStateImages)
+        ? req.body.mentalStateImages
+        : JSON.parse(req.body.mentalStateImages || "[]")
+      : undefined;
+
     const market = req.body.market || undefined;
     const tradingType = req.body.tradingType || undefined;
     const currency = req.body.currency || undefined;
@@ -268,11 +275,17 @@ const updateTrade = async (req, res) => {
       tradeData.mentalStates = mentalStates;
 
     if (isMongoConnected()) {
-      // fetch existing to merge images if necessary
       const existing = await Trade.findById(req.params.id);
       if (!existing) return res.status(404).json({ error: "Trade not found" });
 
-      if (imagePaths.length > 0) {
+      if (providedImageList !== undefined) {
+        tradeData.mentalStateImages = Array.isArray(providedImageList)
+          ? providedImageList
+          : [];
+        if (imagePaths.length > 0)
+          tradeData.mentalStateImages =
+            tradeData.mentalStateImages.concat(imagePaths);
+      } else if (imagePaths.length > 0) {
         const existingImages = Array.isArray(existing.mentalStateImages)
           ? existing.mentalStateImages
           : [];
@@ -298,7 +311,13 @@ const updateTrade = async (req, res) => {
     }
     const existing = inMemoryTrades[index];
     const merged = { ...existing, ...tradeData };
-    if (imagePaths.length > 0) {
+    if (providedImageList !== undefined) {
+      merged.mentalStateImages = Array.isArray(providedImageList)
+        ? providedImageList
+        : [];
+      if (imagePaths.length > 0)
+        merged.mentalStateImages = merged.mentalStateImages.concat(imagePaths);
+    } else if (imagePaths.length > 0) {
       merged.mentalStateImages = (existing.mentalStateImages || []).concat(
         imagePaths,
       );

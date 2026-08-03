@@ -65,6 +65,10 @@ export default function TradeForm({
   const [errorMsg, setErrorMsg] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef(null);
+  const API_BASE =
+    import.meta.env.VITE_API_BASE ||
+    (import.meta.env.DEV ? "http://localhost:3000" : "");
+  const [existingImages, setExistingImages] = useState([]);
 
   // Update default currency & leverage when market changes
   const handleMarketChange = (newMarket) => {
@@ -138,7 +142,17 @@ export default function TradeForm({
       );
       setOutcome(initialTrade.outcome || "Win");
       setNotes(initialTrade.notes || "");
-      // mentalStateImages are handled as URLs; we won't prefill file inputs
+      // Pre-fill existing uploaded images (do not convert to File objects)
+      const imgs = Array.isArray(initialTrade.mentalStateImages)
+        ? initialTrade.mentalStateImages.map((img) => {
+            const src =
+              img && (img.startsWith("http://") || img.startsWith("https://"))
+                ? img
+                : `${API_BASE}${img.startsWith("/") ? "" : "/"}${img}`;
+            return { src, value: img };
+          })
+        : [];
+      setExistingImages(imgs.slice(0, 5));
     }
 
     if (tradingType === "Futures & Options" && optionType === "N/A") {
@@ -156,6 +170,10 @@ export default function TradeForm({
       setLeverage("5");
     }
   }, [tradingType, market]);
+
+  const removeExistingImage = (index) => {
+    setExistingImages((prev) => prev.filter((_, i) => i !== index));
+  };
 
   // Keep total quantity synced to lots * lotSize when tradingType is Futures & Options
   useEffect(() => {
@@ -372,15 +390,17 @@ export default function TradeForm({
     formData.append("notes", notes.trim());
     formData.append("mentalStates", JSON.stringify(selectedStates));
 
+    // When editing, include the list of existing image paths the user chose to keep
+    if (initialTrade) {
+      const keep = existingImages.map((i) => i.value);
+      formData.append("mentalStateImages", JSON.stringify(keep));
+    }
+
     imageFiles.forEach((media) => {
       formData.append("mentalStateImages", media.file);
     });
 
     try {
-      const API_BASE =
-        import.meta.env.VITE_API_BASE ||
-        (import.meta.env.DEV ? "http://localhost:3000" : "");
-
       // If initialTrade present, perform update via PUT
       if (initialTrade) {
         const id = initialTrade.id || initialTrade._id;
@@ -1357,6 +1377,42 @@ export default function TradeForm({
               Supports PNG, JPG, WEBP, MP4 (Max 5 files)
             </p>
           </div>
+
+          {existingImages.length > 0 && (
+            <div
+              className="thumbnail-grid existing-thumbnails"
+              id="existing-thumbnails-grid"
+            >
+              {existingImages.map((item, index) => (
+                <div
+                  key={`existing-${index}`}
+                  onClick={() =>
+                    setSelectedFormImage({ preview: item.src, type: "image" })
+                  }
+                  className="thumb-card existing"
+                >
+                  <img
+                    src={item.src}
+                    alt={`Existing uploaded ${index + 1}`}
+                    referrerPolicy="no-referrer"
+                  />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeExistingImage(index);
+                    }}
+                    className="thumb-remove"
+                  >
+                    <span className="thumb-remove-icon" aria-hidden="true">
+                      ×
+                    </span>
+                  </button>
+                  <div className="thumb-badge">#{index + 1}</div>
+                </div>
+              ))}
+            </div>
+          )}
 
           {imageFiles.length > 0 && (
             <div className="thumbnail-grid" id="uploaded-thumbnails-grid">
