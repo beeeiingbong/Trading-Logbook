@@ -2,8 +2,10 @@ import React, { useState, useEffect } from "react";
 import {
   Search,
   Trash2,
+  Edit,
   Calendar,
   Download,
+  FileText,
   Maximize2,
   TrendingUp,
   TrendingDown,
@@ -23,15 +25,21 @@ export default function TradeHistory({
   onDeleteTrade,
   onClearAll,
   onLoadDemo,
+  onEditTrade,
 }) {
   const [trades, setTrades] = useState(propTrades || []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterOutcome, setFilterOutcome] = useState("All");
+  const [filterMarket, setFilterMarket] = useState("All");
+  const [filterTradingType, setFilterTradingType] = useState("All");
   const [expandedTradeId, setExpandedTradeId] = useState(null);
   const [selectedLightboxImage, setSelectedLightboxImage] = useState(null);
-  const [apiBaseUrl, setApiBaseUrl] = useState("http://localhost:5000");
+
+  const API_BASE =
+    import.meta.env.VITE_API_BASE ||
+    (import.meta.env.DEV ? "http://localhost:3000" : "");
 
   // Synchronize internal state if propTrades change
   useEffect(() => {
@@ -50,117 +58,48 @@ export default function TradeHistory({
     ) {
       return imagePath;
     }
-    const normalizedPath = imagePath.startsWith("/")
-      ? imagePath
-      : `/${imagePath}`;
-    return `${apiBaseUrl}${normalizedPath}`;
+    const prefix = imagePath.startsWith("/") ? "" : "/";
+    return `${API_BASE}${prefix}${imagePath}`;
   };
 
-  // Fetch trades from GET http://localhost:5000/api/trades on mount
+  // Fetch trades from GET /api/trades on mount
   const fetchTrades = async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch("http://localhost:5000/api/trades");
+      const response = await fetch(`${API_BASE}/api/trades`);
       if (!response.ok) {
         throw new Error(`Server responded with status ${response.status}`);
       }
       const data = await response.json();
       setTrades(data);
-      setApiBaseUrl("http://localhost:5000");
     } catch (err) {
-      console.warn(
-        "Primary fetch to http://localhost:5000 failed. Falling back to secure relative route.",
-        err,
-      );
-      try {
-        const fallbackResponse = await fetch("/api/trades");
-        if (!fallbackResponse.ok) {
-          throw new Error(
-            `Relative fallback route failed with status ${fallbackResponse.status}`,
-          );
-        }
-        const data = await fallbackResponse.json();
-        setTrades(data);
-        setApiBaseUrl(window.location.origin);
-      } catch (fallbackErr) {
-        setError(
-          "Failed to fetch trade logs from API. Please make sure the backend server on port 5000 is active.",
-        );
-      }
+      setError("Failed to fetch trade logs from API.");
     } finally {
       setLoading(false);
     }
   };
 
+  // load trades when component mounts
   useEffect(() => {
     fetchTrades();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleDelete = async (id) => {
     if (!confirm("Are you sure you want to delete this log entry?")) return;
+    setLoading(true);
     try {
-      let deleted = false;
-      try {
-        const response = await fetch(`http://localhost:5000/api/trades/${id}`, {
-          method: "DELETE",
-        });
-        if (response.ok) deleted = true;
-      } catch {
-        // Fallback
-      }
-
-      if (!deleted) {
-        const response = await fetch(`/api/trades/${id}`, {
-          method: "DELETE",
-        });
-        if (!response.ok) {
-          throw new Error("Failed to delete trade.");
-        }
-      }
-
+      const response = await fetch(`${API_BASE}/api/trades/${id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error("Failed to delete trade.");
       setTrades((prev) => prev.filter((t) => t.id !== id && t._id !== id));
-      if (onDeleteTrade) {
-        onDeleteTrade(id);
-      }
+      if (onDeleteTrade) onDeleteTrade(id);
     } catch (err) {
       alert(err.message || "Failed to delete trade.");
-    }
-  };
-
-  const handleClear = async () => {
-    if (
-      !confirm(
-        "Are you absolutely sure you want to clear your entire trade log?",
-      )
-    )
-      return;
-    try {
-      let cleared = false;
-      try {
-        const response = await fetch("http://localhost:5000/api/trades", {
-          method: "DELETE",
-        });
-        if (response.ok) cleared = true;
-      } catch {
-        // Fallback
-      }
-
-      if (!cleared) {
-        const response = await fetch("/api/trades", {
-          method: "DELETE",
-        });
-        if (!response.ok) {
-          throw new Error("Failed to clear trade log.");
-        }
-      }
-
-      setTrades([]);
-      if (onClearAll) {
-        onClearAll();
-      }
-    } catch (err) {
-      alert(err.message || "Failed to clear trades.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -168,30 +107,13 @@ export default function TradeHistory({
     setLoading(true);
     setError(null);
     try {
-      let seeded = false;
-      let data = null;
-      try {
-        const response = await fetch("http://localhost:5000/api/trades/demo", {
-          method: "POST",
-        });
-        if (response.ok) {
-          data = await response.json();
-          seeded = true;
-        }
-      } catch {
-        // Fallback
+      const response = await fetch(`${API_BASE}/api/trades/demo`, {
+        method: "POST",
+      });
+      if (!response.ok) {
+        throw new Error("Failed to seed demo trades.");
       }
-
-      if (!seeded) {
-        const response = await fetch("/api/trades/demo", {
-          method: "POST",
-        });
-        if (!response.ok) {
-          throw new Error("Failed to seed demo trades.");
-        }
-        data = await response.json();
-      }
-
+      const data = await response.json();
       const loadedTrades = data.trades || data;
       setTrades(loadedTrades);
       if (onLoadDemo) {
@@ -210,27 +132,57 @@ export default function TradeHistory({
       .includes(searchTerm.toLowerCase());
     const matchesOutcome =
       filterOutcome === "All" || trade.outcome === filterOutcome;
-    return matchesSearch && matchesOutcome;
+    const matchesMarket =
+      filterMarket === "All" ||
+      (trade.market || "Indian Market") === filterMarket;
+    const matchesTradingType =
+      filterTradingType === "All" ||
+      (trade.tradingType || "Intraday") === filterTradingType;
+
+    return (
+      matchesSearch && matchesOutcome && matchesMarket && matchesTradingType
+    );
   });
 
   const toggleExpand = (id) => {
     setExpandedTradeId((prev) => (prev === id ? null : id));
   };
 
-  const handleExportJSON = () => {
+  const handleExportExcel = async () => {
     if (trades.length === 0) return;
-    const dataStr =
-      "data:text/json;charset=utf-8," +
-      encodeURIComponent(JSON.stringify(trades, null, 2));
-    const downloadAnchor = document.createElement("a");
-    downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute(
-      "download",
-      `tradelog-export-${new Date().toISOString().split("T")[0]}.json`,
-    );
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    document.body.removeChild(downloadAnchor);
+
+    try {
+      const response = await fetch(`${API_BASE}/api/trades/export`);
+      if (!response.ok) {
+        throw new Error(`Server responded with status ${response.status}`);
+      }
+      const blob = await response.blob();
+      const downloadUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = downloadUrl;
+      anchor.download = `tradelog-export-${new Date().toISOString().split("T")[0]}.xlsx`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      URL.revokeObjectURL(downloadUrl);
+    } catch (error) {
+      alert(error.message || "Failed to export trade log.");
+    }
+  };
+
+  const getMarketBadgeIcon = (m) => {
+    switch (m) {
+      case "Indian Market":
+        return "🇮🇳";
+      case "Forex":
+        return "💱";
+      case "Commodity":
+        return "🛢️";
+      case "Crypto":
+        return "₿";
+      default:
+        return "🌐";
+    }
   };
 
   return (
@@ -240,30 +192,49 @@ export default function TradeHistory({
           <div className="section-label">Trade Log</div>
           <h2 className="section-title">Trading Journal</h2>
           <p className="section-copy">
-            Review past executions, outcomes, and state-driven reflections.
+            Review past executions, market segments, outcomes, and state-driven
+            reflections.
           </p>
         </div>
 
         <div className="history-actions">
           {!loading && !error && trades.length > 0 ? (
-            <>
-              <button
-                id="btn-export-json"
-                type="button"
-                className="button-secondary"
-                onClick={handleExportJSON}
-              >
-                <Download className="icon-small" /> Export
-              </button>
-              {/* <button
-                id="btn-clear-all"
-                type="button"
-                className="button-danger"
-                onClick={handleClear}
-              >
-                <Trash2 className="icon-small" /> Clear all
-              </button> */}
-            </>
+            <button
+              id="btn-export-excel"
+              type="button"
+              className="button-secondary"
+              onClick={handleExportExcel}
+            >
+              <Download className="icon-small" /> Export Excel
+            </button>
+          ) : null}
+          {!loading && !error && trades.length > 0 ? (
+            <button
+              id="btn-export-docx"
+              type="button"
+              className="button-secondary"
+              onClick={async () => {
+                try {
+                  const resp = await fetch(
+                    `${API_BASE}/api/trades/export/docx`,
+                  );
+                  if (!resp.ok) throw new Error(`Server ${resp.status}`);
+                  const blob = await resp.blob();
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `tradelog-export-${new Date().toISOString().split("T")[0]}.docx`;
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  URL.revokeObjectURL(url);
+                } catch (err) {
+                  alert("Failed to export Word document.");
+                }
+              }}
+            >
+              <FileText className="icon-small" /> Export Word
+            </button>
           ) : (
             !loading &&
             !error && (
@@ -314,31 +285,88 @@ export default function TradeHistory({
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Search by instrument symbol"
+                  placeholder="Search by instrument symbol (e.g. NIFTY, BTC)"
                   className="search-input"
                 />
               </div>
-              <div className="outcome-filters">
-                {[
-                  { label: "All", value: "All" },
-                  { label: "Win", value: "Win" },
-                  { label: "Loss", value: "Loss" },
-                  { label: "Break-even", value: "Break-even" },
-                ].map((item) => (
-                  <button
-                    key={item.value}
-                    id={`filter-${item.value}`}
-                    type="button"
-                    className={
-                      filterOutcome === item.value
-                        ? "filter-button active"
-                        : "filter-button"
-                    }
-                    onClick={() => setFilterOutcome(item.value)}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+
+              {/* Market Segment Filter */}
+              <div className="filter-group-row">
+                <span className="filter-row-label">Market:</span>
+                <div className="outcome-filters">
+                  {["All", "Indian Market", "Forex", "Commodity", "Crypto"].map(
+                    (m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={
+                          filterMarket === m
+                            ? "filter-button active"
+                            : "filter-button"
+                        }
+                        onClick={() => setFilterMarket(m)}
+                      >
+                        {m === "All"
+                          ? "All Markets"
+                          : `${getMarketBadgeIcon(m)} ${m}`}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+
+              {/* Trading Type Filter */}
+              <div className="filter-group-row">
+                <span className="filter-row-label">Type:</span>
+                <div className="outcome-filters">
+                  {[
+                    "All",
+                    "Investment",
+                    "Intraday",
+                    "Futures & Options",
+                    "Futures",
+                  ].map((tt) => (
+                    <button
+                      key={tt}
+                      type="button"
+                      className={
+                        filterTradingType === tt
+                          ? "filter-button active"
+                          : "filter-button"
+                      }
+                      onClick={() => setFilterTradingType(tt)}
+                    >
+                      {tt === "All" ? "All Types" : tt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Outcome Filter */}
+              <div className="filter-group-row">
+                <span className="filter-row-label">Outcome:</span>
+                <div className="outcome-filters">
+                  {[
+                    { label: "All Outcomes", value: "All" },
+                    { label: "Win", value: "Win" },
+                    { label: "Loss", value: "Loss" },
+                    { label: "Break-even", value: "Break-even" },
+                  ].map((item) => (
+                    <button
+                      key={item.value}
+                      id={`filter-${item.value}`}
+                      type="button"
+                      className={
+                        filterOutcome === item.value
+                          ? "filter-button active"
+                          : "filter-button"
+                      }
+                      onClick={() => setFilterOutcome(item.value)}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           )}
@@ -398,6 +426,10 @@ export default function TradeHistory({
                       : trade.tradeDate.$date?.split("T")[0])) ||
                   "";
 
+                const tradeMarket = trade.market || "Indian Market";
+                const tradeType = trade.tradingType || "Intraday";
+                const currSymbol = trade.currency === "USD" ? "$" : "₹";
+
                 return (
                   <div
                     key={id}
@@ -433,6 +465,12 @@ export default function TradeHistory({
                             <span className="trade-instrument">
                               {trade.instrument}
                             </span>
+                            <span className="market-badge">
+                              {getMarketBadgeIcon(tradeMarket)} {tradeMarket}
+                            </span>
+                            <span className="trading-type-badge">
+                              {tradeType}
+                            </span>
                             <span
                               className={
                                 isLong ? "trade-tag long" : "trade-tag short"
@@ -443,6 +481,19 @@ export default function TradeHistory({
                           </div>
                           <div className="trade-card-subtitle">
                             <Calendar className="label-icon" /> {dateLabel}
+                            {trade.quantity && (
+                              <span className="qty-tag">
+                                • Qty/Lot: {trade.quantity}
+                              </span>
+                            )}
+                            {trade.optionType && trade.optionType !== "N/A" && (
+                              <span className="option-tag">
+                                • {trade.optionType}{" "}
+                                {trade.strikePrice
+                                  ? `@ ${trade.strikePrice}`
+                                  : ""}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -456,7 +507,8 @@ export default function TradeHistory({
                                 : "trade-profit negative"
                             }
                           >
-                            {tradeProfit >= 0 ? "+" : ""}$
+                            {tradeProfit >= 0 ? "+" : ""}
+                            {currSymbol}
                             {Number(tradeProfit).toLocaleString(undefined, {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 2,
@@ -485,15 +537,35 @@ export default function TradeHistory({
                           <div className="meta-item">
                             <span className="meta-label">Entry price</span>
                             <span className="meta-value">
-                              ${Number(trade.entryPrice || 0).toLocaleString()}
+                              {currSymbol}
+                              {Number(trade.entryPrice || 0).toLocaleString()}
                             </span>
                           </div>
                           <div className="meta-item">
                             <span className="meta-label">Exit price</span>
                             <span className="meta-value">
-                              ${Number(trade.exitPrice || 0).toLocaleString()}
+                              {currSymbol}
+                              {Number(trade.exitPrice || 0).toLocaleString()}
                             </span>
                           </div>
+                          <div className="meta-item">
+                            <span className="meta-label">
+                              Quantity / Lot Size
+                            </span>
+                            <span className="meta-value">
+                              {trade.quantity || 1}
+                            </span>
+                          </div>
+                          {trade.strikePrice ? (
+                            <div className="meta-item">
+                              <span className="meta-label">
+                                Option Strike & Type
+                              </span>
+                              <span className="meta-value">
+                                {trade.strikePrice} ({trade.optionType})
+                              </span>
+                            </div>
+                          ) : null}
                         </div>
 
                         {trade.notes && (
@@ -556,6 +628,10 @@ export default function TradeHistory({
 
                         <div className="detail-footer">
                           <div className="detail-footer-tags">
+                            <span className="footer-tag market">
+                              {getMarketBadgeIcon(tradeMarket)} {tradeMarket}
+                            </span>
+                            <span className="footer-tag type">{tradeType}</span>
                             <span
                               className={
                                 isLong ? "footer-tag long" : "footer-tag short"
@@ -585,6 +661,18 @@ export default function TradeHistory({
                             }}
                           >
                             <Trash2 className="icon-small" /> Delete log
+                          </button>
+                          <button
+                            id={`btn-edit-trade-${id}`}
+                            type="button"
+                            className="button-secondary small"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (typeof onEditTrade === "function")
+                                onEditTrade(trade);
+                            }}
+                          >
+                            <Edit className="icon-small" /> Edit
                           </button>
                         </div>
                       </div>

@@ -1,18 +1,63 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { Activity, Target, DollarSign, TrendingUp } from "lucide-react";
 
 export default function StatsGrid({ trades }) {
-  const totalTrades = trades.length;
+  const [currencyMode, setCurrencyMode] = useState("asRecorded");
 
-  const wins = trades.filter((t) => t.outcome === "Win").length;
-  const losses = trades.filter((t) => t.outcome === "Loss").length;
-  const breakEvens = trades.filter((t) => t.outcome === "Break-even").length;
+  const totalTrades = trades ? trades.length : 0;
+
+  const wins = trades ? trades.filter((t) => t.outcome === "Win").length : 0;
+  const losses = trades ? trades.filter((t) => t.outcome === "Loss").length : 0;
+  const breakEvens = trades
+    ? trades.filter((t) => t.outcome === "Break-even").length
+    : 0;
 
   const winRate = totalTrades > 0 ? Math.round((wins / totalTrades) * 100) : 0;
 
-  const totalProfit = trades.reduce((sum, t) => sum + Number(t.profit || 0), 0);
+  // Exchange rate USD -> INR (use Vite env if present)
+  const USD_TO_INR =
+    import.meta.env && import.meta.env.VITE_USD_INR
+      ? Number(import.meta.env.VITE_USD_INR)
+      : 82.5;
 
-  const avgProfit = totalTrades > 0 ? totalProfit / totalTrades : 0;
+  const convert = (amount, fromCurrency, toCurrency) => {
+    if (amount === undefined || amount === null) return 0;
+    if (fromCurrency === toCurrency) return Number(amount) || 0;
+    if (fromCurrency === "USD" && toCurrency === "INR")
+      return Number(amount) * USD_TO_INR;
+    if (fromCurrency === "INR" && toCurrency === "USD")
+      return Number(amount) / USD_TO_INR;
+    return Number(amount) || 0;
+  };
+
+  // Normalize profits according to selected currencyMode
+  const { totalProfit, avgProfit, displayCurrencySymbol } = useMemo(() => {
+    if (!trades || trades.length === 0)
+      return { totalProfit: 0, avgProfit: 0, displayCurrencySymbol: "$" };
+
+    const normalized = trades.map((t) => {
+      const raw = Number(t.profit ?? t.pnl ?? 0);
+      const curr = t.currency || (t.market === "Indian Market" ? "INR" : "USD");
+      if (currencyMode === "convertToUSD") {
+        return { value: convert(raw, curr, "USD"), currency: "USD" };
+      }
+      if (currencyMode === "convertToINR") {
+        return { value: convert(raw, curr, "INR"), currency: "INR" };
+      }
+      // asRecorded
+      return { value: raw, currency: curr };
+    });
+
+    const sum = normalized.reduce((s, n) => s + Number(n.value || 0), 0);
+    const avg = normalized.length > 0 ? sum / normalized.length : 0;
+    const symbol =
+      currencyMode === "convertToINR"
+        ? "₹"
+        : currencyMode === "convertToUSD"
+          ? "$"
+          : "";
+    return { totalProfit: sum, avgProfit: avg, displayCurrencySymbol: symbol };
+  }, [trades, currencyMode]);
 
   const cardStyle = {
     position: "relative",
@@ -202,20 +247,47 @@ export default function StatsGrid({ trades }) {
 
           <div className="label">Net Profit / Loss</div>
 
+          <div className="currency-controls" style={{ marginBottom: 8 }}>
+            <small style={{ color: "var(--muted)", marginRight: 8 }}>
+              Display as:
+            </small>
+            <button
+              onClick={() => setCurrencyMode("asRecorded")}
+              className={currencyMode === "asRecorded" ? "active" : ""}
+              style={{ marginRight: 6 }}
+            >
+              As Recorded
+            </button>
+            <button
+              onClick={() => setCurrencyMode("convertToUSD")}
+              className={currencyMode === "convertToUSD" ? "active" : ""}
+              style={{ marginRight: 6 }}
+            >
+              USD
+            </button>
+            <button
+              onClick={() => setCurrencyMode("convertToINR")}
+              className={currencyMode === "convertToINR" ? "active" : ""}
+            >
+              INR
+            </button>
+          </div>
+
           <div
             style={valueStyle}
             className={totalProfit >= 0 ? "positive" : "negative"}
           >
-            {totalProfit >= 0 ? "+" : ""}$
-            {totalProfit.toLocaleString(undefined, {
+            {totalProfit >= 0 ? "+" : ""}
+            {displayCurrencySymbol || "$"}
+            {Math.abs(totalProfit).toLocaleString(undefined, {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}
           </div>
 
           <div className="detail">
-            Avg $
-            {avgProfit.toLocaleString(undefined, {
+            Avg {displayCurrencySymbol || "$"}
+            {Math.abs(avgProfit).toLocaleString(undefined, {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}{" "}

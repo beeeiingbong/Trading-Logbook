@@ -47,6 +47,23 @@ export default function Dashboard({ theme, toggleTheme, onLogout }) {
     setActive("Trade Journal Logs");
   };
 
+  const [editTrade, setEditTrade] = useState(null);
+
+  const handleEditTrade = (trade) => {
+    setEditTrade(trade);
+    setActive("Log entry");
+  };
+
+  const handleUpdateTrade = (updated) => {
+    setTrades((prev) =>
+      prev.map((t) =>
+        t.id === updated.id || t._id === updated._id ? updated : t,
+      ),
+    );
+    setEditTrade(null);
+    setActive("Trade Journal Logs");
+  };
+
   const handleDeleteTrade = (id) => {
     setTrades((prev) => prev.filter((trade) => trade.id !== id));
   };
@@ -59,10 +76,35 @@ export default function Dashboard({ theme, toggleTheme, onLogout }) {
     setTrades(DEMO_TRADES);
   };
 
+  useEffect(() => {
+    if (active !== "Analytics Dashboard") return;
+
+    const fetchTrades = async () => {
+      try {
+        const response = await fetch("http://localhost:3000/api/trades");
+        if (!response.ok) {
+          throw new Error(`Server responded with status ${response.status}`);
+        }
+        const data = await response.json();
+        setTrades(data);
+      } catch (error) {
+        console.error("Failed to fetch trades for analytics view:", error);
+      }
+    };
+
+    fetchTrades();
+  }, [active]);
+
   const renderActive = () => {
     switch (active) {
       case "Log entry":
-        return <TradeForm onSaveTrade={handleSaveTrade} />;
+        return (
+          <TradeForm
+            onSaveTrade={handleSaveTrade}
+            initialTrade={editTrade}
+            onUpdateTrade={handleUpdateTrade}
+          />
+        );
       case "Trade Journal Logs":
         return (
           <TradeHistory
@@ -70,6 +112,7 @@ export default function Dashboard({ theme, toggleTheme, onLogout }) {
             onDeleteTrade={handleDeleteTrade}
             onClearAll={handleClearAll}
             onLoadDemo={handleLoadDemo}
+            onEditTrade={handleEditTrade}
           />
         );
       case "Calendar":
@@ -161,9 +204,15 @@ export default function Dashboard({ theme, toggleTheme, onLogout }) {
 
         <div className="sidebar-footer">
           {!collapsed && (
-            <button className="pin-btn" onClick={onLogout}>
-              Log out
-            </button>
+            <div className="user-profile-box">
+              <div className="user-info">
+                <div className="user-name">Trading Journal</div>
+                <div className="user-email">PIN Protected Session</div>
+              </div>
+              <button className="pin-btn logout-btn" onClick={onLogout}>
+                Lock Journal
+              </button>
+            </div>
           )}
         </div>
       </aside>

@@ -14,6 +14,8 @@ export default function CalendarView({ trades }) {
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(today.getMonth());
   const [selectedDayTrades, setSelectedDayTrades] = useState(null);
+  const USD_TO_INR = parseFloat(import.meta.env.VITE_USD_INR) || 82.5;
+  const [targetCurrency, setTargetCurrency] = useState("USD");
 
   const monthNames = [
     "January",
@@ -93,12 +95,33 @@ export default function CalendarView({ trades }) {
     });
   };
 
+  const detectCurrency = (t) => {
+    if (t.currency) return t.currency.toUpperCase();
+    if (t.market && typeof t.market === "string") {
+      if (t.market.toLowerCase().includes("indian")) return "INR";
+    }
+    return "USD";
+  };
+
+  const convert = (amount, fromCurrency, toCurrency) => {
+    const a = Number(amount || 0);
+    if (!a) return 0;
+    const from = (fromCurrency || "USD").toUpperCase();
+    const to = (toCurrency || "USD").toUpperCase();
+    if (from === to) return a;
+    if (from === "USD" && to === "INR") return a * USD_TO_INR;
+    if (from === "INR" && to === "USD") return a / USD_TO_INR;
+    return a;
+  };
+
   const getDaySummary = (dayTrades) => {
     if (dayTrades.length === 0) return null;
     const netProfit = dayTrades.reduce((sum, t) => {
       const profitVal =
         t.profit !== undefined ? t.profit : t.pnl !== undefined ? t.pnl : 0;
-      return sum + Number(profitVal || 0);
+      const from = detectCurrency(t);
+      const converted = convert(profitVal, from, targetCurrency);
+      return sum + Number(converted || 0);
     }, 0);
 
     let themeClass = "day-profit-positive";
@@ -140,6 +163,26 @@ export default function CalendarView({ trades }) {
             aria-label="Next month"
           >
             <ChevronRight />
+          </button>
+        </div>
+      </div>
+
+      <div className="convert-toolbar">
+        <div className="convert-label">Display P&L in:</div>
+        <div className="currency-toggle">
+          <button
+            type="button"
+            className={`currency-button ${targetCurrency === "USD" ? "active" : ""}`}
+            onClick={() => setTargetCurrency("USD")}
+          >
+            USD
+          </button>
+          <button
+            type="button"
+            className={`currency-button ${targetCurrency === "INR" ? "active" : ""}`}
+            onClick={() => setTargetCurrency("INR")}
+          >
+            INR
           </button>
         </div>
       </div>
@@ -195,9 +238,9 @@ export default function CalendarView({ trades }) {
                 </div>
                 {summary ? (
                   <div className={`day-summary ${summary.themeClass}`}>
-                    {" "}
-                    {summary.netProfit >= 0 ? "+" : ""}$
-                    {Number(summary.netProfit.toFixed(2)).toLocaleString()}{" "}
+                    {summary.netProfit >= 0 ? "+" : ""}
+                    {targetCurrency === "USD" ? "$" : "₹"}
+                    {Number(summary.netProfit.toFixed(2)).toLocaleString()}
                   </div>
                 ) : (
                   <div className="day-placeholder" />
@@ -278,8 +321,28 @@ export default function CalendarView({ trades }) {
                   </div>
                   <div className="day-trade-right">
                     <div className="day-trade-price">
-                      ${Number(trade.entryPrice).toLocaleString()} → $
-                      {Number(trade.exitPrice).toLocaleString()}
+                      {targetCurrency === "USD" ? "$" : "₹"}
+                      {Number(
+                        convert(
+                          trade.entryPrice,
+                          detectCurrency(trade),
+                          targetCurrency,
+                        ),
+                      ).toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}{" "}
+                      → {targetCurrency === "USD" ? "$" : "₹"}
+                      {Number(
+                        convert(
+                          trade.exitPrice,
+                          detectCurrency(trade),
+                          targetCurrency,
+                        ),
+                      ).toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </div>
                     <div
                       className={
@@ -288,8 +351,15 @@ export default function CalendarView({ trades }) {
                           : "day-trade-result negative"
                       }
                     >
-                      {profitVal >= 0 ? "+" : ""}$
-                      {Number(profitVal).toLocaleString(undefined, {
+                      {profitVal >= 0 ? "+" : ""}
+                      {targetCurrency === "USD" ? "$" : "₹"}
+                      {Number(
+                        convert(
+                          profitVal,
+                          detectCurrency(trade),
+                          targetCurrency,
+                        ),
+                      ).toLocaleString(undefined, {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                       })}{" "}

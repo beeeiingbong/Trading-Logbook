@@ -2,19 +2,12 @@ import React, { useState, useEffect } from "react";
 import Dashboard from "./Components/DashBoard";
 
 export default function App() {
-  const [pin, setPin] = useState("");
+  const [pin, setPin] = useState(["", "", "", ""]);
   const [error, setError] = useState("");
-  // FIX: was `useState(false)`, so a refresh always dropped you back to
-  // the PIN screen regardless of having already signed in. Read the
-  // saved session on load, same pattern as `theme` below.
-  const [authenticated, setAuthenticated] = useState(
-    () => localStorage.getItem("authenticated") === "true",
-  );
+  const [authenticated, setAuthenticated] = useState(() => {
+    return localStorage.getItem("authenticated") === "true";
+  });
 
-  // FIX: theme now lives here, once, as the single source of truth.
-  // Both the sign-in page and the Dashboard (and anything the Dashboard
-  // renders) read/drive it through props instead of each keeping their
-  // own copy — that's what let the two get out of sync before.
   const [theme, setTheme] = useState(
     () => localStorage.getItem("theme") || "dark",
   );
@@ -34,21 +27,52 @@ export default function App() {
     setTheme((prev) => (prev === "light" ? "dark" : "light"));
   }
 
-  function submitPin(e) {
-    e && e.preventDefault();
-    if (pin.trim() === "9090") {
+  const storedPin = localStorage.getItem("userPin") || "1234";
+
+  const handlePinChange = (index, value) => {
+    if (!/^\d*$/.test(value)) return;
+    const newPin = [...pin];
+    newPin[index] = value.slice(-1);
+    setPin(newPin);
+    setError("");
+
+    // Auto focus next input
+    if (value && index < 3) {
+      const nextInput = document.getElementById(`pin-digit-${index + 1}`);
+      if (nextInput) nextInput.focus();
+    }
+  };
+
+  const handleKeyDown = (index, e) => {
+    if (e.key === "Backspace" && !pin[index] && index > 0) {
+      const prevInput = document.getElementById(`pin-digit-${index - 1}`);
+      if (prevInput) prevInput.focus();
+    }
+  };
+
+  const handleLogin = (e) => {
+    if (e) e.preventDefault();
+    const enteredPin = pin.join("");
+    if (enteredPin === storedPin) {
+      localStorage.setItem("authenticated", "true");
       setAuthenticated(true);
-      localStorage.setItem("authenticated", "true"); // FIX: persist the session
       setError("");
     } else {
-      setError("Incorrect PIN");
+      setError("Incorrect PIN. Default PIN is 1234.");
     }
-  }
+  };
+
+  const handleQuickDemoAccess = () => {
+    setPin(["1", "2", "3", "4"]);
+    localStorage.setItem("authenticated", "true");
+    setAuthenticated(true);
+    setError("");
+  };
 
   function logout() {
     setAuthenticated(false);
-    localStorage.removeItem("authenticated"); // FIX: clear the session on logout
-    setPin("");
+    localStorage.removeItem("authenticated");
+    setPin(["", "", "", ""]);
   }
 
   if (authenticated) {
@@ -61,7 +85,11 @@ export default function App() {
     <div className="tl-root" role="main" aria-label="TradeLog sign-in page">
       <h2 className="sr-only">TradeLog — Trading Logbook sign-in page</h2>
 
-      <button className="theme-toggle" aria-label="Toggle theme">
+      <button
+        className="theme-toggle"
+        onClick={toggleTheme}
+        aria-label="Toggle theme"
+      >
         <label className="switch">
           <input
             type="checkbox"
@@ -105,20 +133,20 @@ export default function App() {
       <div className="ticker-bar" aria-hidden="true">
         <div className="ticker-inner">
           <span className="ticker-item">
-            <span className="sym">AAPL</span> &nbsp;
-            <span className="up">↑ 189.42</span> &nbsp;+1.2%
+            <span className="sym">NIFTY 50</span> &nbsp;
+            <span className="up">↑ 24,530</span> &nbsp;+0.8%
           </span>
           <span className="ticker-item">
             <span className="sym">BTC/USD</span> &nbsp;
             <span className="up">↑ 68,420</span> &nbsp;+2.4%
           </span>
           <span className="ticker-item">
-            <span className="sym">ETH/USD</span> &nbsp;
-            <span className="dn">↓ 3,812</span> &nbsp;-0.8%
+            <span className="sym">EUR/USD</span> &nbsp;
+            <span className="dn">↓ 1.0880</span> &nbsp;-0.2%
           </span>
           <span className="ticker-item">
-            <span className="sym">TSLA</span> &nbsp;
-            <span className="up">↑ 245.11</span> &nbsp;+3.1%
+            <span className="sym">RELIANCE</span> &nbsp;
+            <span className="up">↑ 3,120</span> &nbsp;+1.5%
           </span>
         </div>
       </div>
@@ -172,34 +200,60 @@ export default function App() {
           Master Your Edge.
         </div>
         <div className="subline">
-          Your personal trading journal — log entries, review performance, and
-          sharpen your strategy.
+          Enter your 4-digit PIN to access your personal trading journal.
         </div>
 
         <div className="divider">
           <hr />
-          <span>Enter 4‑digit PIN</span>
+          <span>Security PIN Code</span>
           <hr />
         </div>
 
-        <form className="pin-form" onSubmit={submitPin}>
-          <input
-            type="password"
-            className="pin-input"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            maxLength={4}
-            value={pin}
-            onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, ""))}
-            placeholder="----"
-            aria-label="4 digit PIN (input masked)"
-            autoComplete="one-time-code"
-          />
-          <button type="submit" className="pin-btn">
-            Enter
+        <form onSubmit={handleLogin} className="pin-form">
+          <div className="pin-input-group">
+            {pin.map((digit, idx) => (
+              <input
+                key={idx}
+                id={`pin-digit-${idx}`}
+                type="password"
+                maxLength="1"
+                value={digit}
+                onChange={(e) => handlePinChange(idx, e.target.value)}
+                onKeyDown={(e) => handleKeyDown(idx, e)}
+                className="pin-digit-box"
+                autoFocus={idx === 0}
+              />
+            ))}
+          </div>
+
+          <button type="submit" className="pin-submit-btn">
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            Unlock Journal
           </button>
         </form>
-        {error && <div style={{ color: "#f87171", marginTop: 8 }}>{error}</div>}
+
+        <button
+          type="button"
+          onClick={handleQuickDemoAccess}
+          className="demo-link-btn"
+        >
+          Default PIN is 1234 (Click to Auto-fill)
+        </button>
+
+        {error && <div className="auth-error-msg">{error}</div>}
       </div>
     </div>
   );

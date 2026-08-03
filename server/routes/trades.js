@@ -23,6 +23,8 @@ const upload = multer({
 });
 
 router.get("/", tradeController.getTrades);
+router.get("/export", tradeController.exportTrades);
+router.get("/export/docx", tradeController.exportTradesDocx);
 router.get("/:id", tradeController.getTradeById);
 router.post(
   "/submit",

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import {
   BarChart,
   Bar,
@@ -12,6 +12,25 @@ import {
 import { FileText, TrendingUp, ShieldAlert, CheckCircle2 } from "lucide-react";
 
 export default function ReportsView({ trades, theme }) {
+  const [currencyMode, setCurrencyMode] = useState("separate");
+
+  // Exchange rate: USD -> INR (use Vite env if provided)
+  const USD_TO_INR =
+    import.meta.env && import.meta.env.VITE_USD_INR
+      ? Number(import.meta.env.VITE_USD_INR)
+      : 82.5;
+
+  const convert = (amount, fromCurrency, toCurrency) => {
+    if (amount === undefined || amount === null) return 0;
+    if (fromCurrency === toCurrency) return Number(amount) || 0;
+    if (fromCurrency === "USD" && toCurrency === "INR") {
+      return Number(amount) * USD_TO_INR;
+    }
+    if (fromCurrency === "INR" && toCurrency === "USD") {
+      return Number(amount) / USD_TO_INR;
+    }
+    return Number(amount) || 0;
+  };
   const isLight = theme === "light";
   const gridStroke = isLight
     ? "rgba(2, 18, 36, 0.08)"
@@ -26,17 +45,67 @@ export default function ReportsView({ trades, theme }) {
       t.profit !== undefined ? t.profit : t.pnl !== undefined ? t.pnl : 0;
     return Number(val) || 0;
   };
+  const calculateMetrics = useMemo(() => {
+    if (!trades || trades.length === 0) return null;
 
-  const calculateMetrics = () => {
-    if (trades.length === 0) return null;
+    // Helper to determine currency for a trade
+    const tradeCurrency = (t) => {
+      if (t.currency) return t.currency;
+      return t.market === "Indian Market" ? "INR" : "USD";
+    };
 
-    const wins = trades.filter((t) => getPnl(t) > 0);
-    const losses = trades.filter((t) => getPnl(t) < 0);
-    const totalTrades = trades.length;
+    // Build arrays with values converted as per currencyMode
+    const normalized = trades.map((t) => {
+      const raw = getPnl(t);
+      const curr = tradeCurrency(t) || "INR";
+      if (currencyMode === "separate") {
+        return { value: raw, currency: curr, trade: t };
+      }
+      // convert mode: target is either USD or INR
+      const target = currencyMode === "convertToUSD" ? "USD" : "INR";
+      const converted = convert(raw, curr, target);
+      return { value: converted, currency: target, trade: t };
+    });
+
+    if (currencyMode === "separate") {
+      const inrTrades = normalized.filter((n) => n.currency === "INR");
+      const usdTrades = normalized.filter((n) => n.currency === "USD");
+
+      const sum = (arr) => arr.reduce((s, i) => s + Number(i.value || 0), 0);
+
+      const inrGrossProfit = sum(inrTrades.filter((i) => i.value > 0));
+      const inrGrossLoss = sum(inrTrades.filter((i) => i.value < 0));
+      const usdGrossProfit = sum(usdTrades.filter((i) => i.value > 0));
+      const usdGrossLoss = sum(usdTrades.filter((i) => i.value < 0));
+
+      const totalTrades = trades.length;
+      const wins = normalized.filter((n) => n.value > 0).length;
+      const losses = normalized.filter((n) => n.value < 0).length;
+
+      const winRate = totalTrades > 0 ? (wins / totalTrades) * 100 : 0;
+
+      return {
+        mode: "separate",
+        totalTrades,
+        winRate,
+        inr: {
+          grossProfit: inrGrossProfit,
+          grossLoss: inrGrossLoss,
+        },
+        usd: {
+          grossProfit: usdGrossProfit,
+          grossLoss: usdGrossLoss,
+        },
+      };
+    }
+
+    // Converted single-currency metrics
+    const wins = normalized.filter((n) => n.value > 0);
+    const losses = normalized.filter((n) => n.value < 0);
+    const totalTrades = normalized.length;
     const winRate = totalTrades > 0 ? (wins.length / totalTrades) * 100 : 0;
-
-    const grossProfit = wins.reduce((sum, t) => sum + getPnl(t), 0);
-    const grossLoss = losses.reduce((sum, t) => sum + getPnl(t), 0);
+    const grossProfit = wins.reduce((s, i) => s + Number(i.value || 0), 0);
+    const grossLoss = losses.reduce((s, i) => s + Number(i.value || 0), 0);
     const netProfit = grossProfit + grossLoss;
     const profitFactor =
       Math.abs(grossLoss) > 0
@@ -53,6 +122,7 @@ export default function ReportsView({ trades, theme }) {
     const expectancy = winRateFrac * avgWin + lossRateFrac * avgLoss;
 
     return {
+      mode: currencyMode,
       totalTrades,
       winRate,
       grossProfit,
@@ -63,8 +133,9 @@ export default function ReportsView({ trades, theme }) {
       avgLoss,
       riskRewardRatio,
       expectancy,
+      targetCurrency: currencyMode === "convertToUSD" ? "USD" : "INR",
     };
-  };
+  }, [trades, currencyMode]);
 
   const getInstrumentPerformance = () => {
     const map = {};
@@ -138,7 +209,7 @@ export default function ReportsView({ trades, theme }) {
     return insights;
   };
 
-  const metrics = calculateMetrics();
+  const metrics = calculateMetrics;
   const instrumentData = getInstrumentPerformance();
   const insights = getComplianceInsights();
   const bestAsset = instrumentData.length > 0 ? instrumentData[0] : null;
@@ -173,83 +244,171 @@ export default function ReportsView({ trades, theme }) {
               <div className="report-card-header">
                 <h3>Advanced Risk Audit Ledger</h3>
               </div>
-
-              <div className="metrics-grid">
-                <div className="metric-card">
-                  <span>Net P&L</span>
-                  <strong
-                    className={metrics.netProfit >= 0 ? "positive" : "negative"}
+              <div className="report-control-row">
+                <label>Currency Mode:</label>
+                <div className="currency-toggle">
+                  <button
+                    className={currencyMode === "separate" ? "active" : ""}
+                    onClick={() => setCurrencyMode("separate")}
                   >
-                    {" "}
-                    {metrics.netProfit >= 0 ? "+" : "-"}$
-                    {Math.abs(metrics.netProfit).toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </strong>
-                </div>
-                <div className="metric-card">
-                  <span>Profit Factor</span>
-                  <strong
-                    className={metrics.profitFactor >= 1.5 ? "positive" : ""}
+                    Separate
+                  </button>
+                  <button
+                    className={currencyMode === "convertToUSD" ? "active" : ""}
+                    onClick={() => setCurrencyMode("convertToUSD")}
                   >
-                    {metrics.profitFactor.toFixed(2)}
-                  </strong>
-                </div>
-                <div className="metric-card">
-                  <span>Expectancy</span>
-                  <strong
-                    className={
-                      metrics.expectancy >= 0 ? "positive" : "negative"
-                    }
+                    Convert → USD
+                  </button>
+                  <button
+                    className={currencyMode === "convertToINR" ? "active" : ""}
+                    onClick={() => setCurrencyMode("convertToINR")}
                   >
-                    {metrics.expectancy >= 0 ? "+" : "-"}$
-                    {Math.abs(metrics.expectancy).toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </strong>
-                </div>
-                <div className="metric-card">
-                  <span>Average Win</span>
-                  <strong className="positive">
-                    +$
-                    {metrics.avgWin.toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </strong>
-                </div>
-                <div className="metric-card">
-                  <span>Average Loss</span>
-                  <strong className="negative">
-                    -$
-                    {Math.abs(metrics.avgLoss).toLocaleString(undefined, {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </strong>
-                </div>
-                <div className="metric-card">
-                  <span>Risk-Reward Ratio</span>
-                  <strong>{metrics.riskRewardRatio.toFixed(2)} : 1</strong>
+                    Convert → INR
+                  </button>
                 </div>
               </div>
 
-              <div className="metric-summary-row">
-                <div className="metric-chip positive">
-                  Gross Profits: +$
-                  {metrics.grossProfit.toLocaleString(undefined, {
-                    minimumFractionDigits: 2,
-                  })}
-                </div>
-                <div className="metric-chip negative">
-                  Gross Losses: -$
-                  {Math.abs(metrics.grossLoss).toLocaleString(undefined, {
-                    minimumFractionDigits: 2,
-                  })}
-                </div>
-              </div>
+              {metrics.mode === "separate" ? (
+                <>
+                  <div className="metrics-grid">
+                    <div className="metric-card">
+                      <span>Total Trades</span>
+                      <strong>{metrics.totalTrades}</strong>
+                    </div>
+                    <div className="metric-card">
+                      <span>Win Rate</span>
+                      <strong>{metrics.winRate.toFixed(1)}%</strong>
+                    </div>
+                    <div className="metric-card">
+                      <span>INR Gross P&L</span>
+                      <strong className="positive">
+                        +₹
+                        {metrics.inr.grossProfit.toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                        })}
+                      </strong>
+                    </div>
+                    <div className="metric-card">
+                      <span>INR Gross Loss</span>
+                      <strong className="negative">
+                        -₹
+                        {Math.abs(metrics.inr.grossLoss).toLocaleString(
+                          undefined,
+                          { minimumFractionDigits: 2 },
+                        )}
+                      </strong>
+                    </div>
+                    <div className="metric-card">
+                      <span>USD Gross P&L</span>
+                      <strong className="positive">
+                        +$
+                        {metrics.usd.grossProfit.toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                        })}
+                      </strong>
+                    </div>
+                    <div className="metric-card">
+                      <span>USD Gross Loss</span>
+                      <strong className="negative">
+                        -$
+                        {Math.abs(metrics.usd.grossLoss).toLocaleString(
+                          undefined,
+                          { minimumFractionDigits: 2 },
+                        )}
+                      </strong>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="metrics-grid">
+                    <div className="metric-card">
+                      <span>Net P&L</span>
+                      <strong
+                        className={
+                          metrics.netProfit >= 0 ? "positive" : "negative"
+                        }
+                      >
+                        {metrics.netProfit >= 0 ? "+" : "-"}
+                        {metrics.targetCurrency === "USD" ? "$" : "₹"}
+                        {Math.abs(metrics.netProfit).toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </strong>
+                    </div>
+                    <div className="metric-card">
+                      <span>Profit Factor</span>
+                      <strong
+                        className={
+                          metrics.profitFactor >= 1.5 ? "positive" : ""
+                        }
+                      >
+                        {metrics.profitFactor.toFixed(2)}
+                      </strong>
+                    </div>
+                    <div className="metric-card">
+                      <span>Expectancy</span>
+                      <strong
+                        className={
+                          metrics.expectancy >= 0 ? "positive" : "negative"
+                        }
+                      >
+                        {metrics.expectancy >= 0 ? "+" : "-"}
+                        {metrics.targetCurrency === "USD" ? "$" : "₹"}
+                        {Math.abs(metrics.expectancy).toLocaleString(
+                          undefined,
+                          {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          },
+                        )}
+                      </strong>
+                    </div>
+                    <div className="metric-card">
+                      <span>Average Win</span>
+                      <strong className="positive">
+                        {metrics.targetCurrency === "USD" ? "$" : "₹"}
+                        {metrics.avgWin.toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </strong>
+                    </div>
+                    <div className="metric-card">
+                      <span>Average Loss</span>
+                      <strong className="negative">
+                        -{metrics.targetCurrency === "USD" ? "$" : "₹"}
+                        {Math.abs(metrics.avgLoss).toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </strong>
+                    </div>
+                    <div className="metric-card">
+                      <span>Risk-Reward Ratio</span>
+                      <strong>{metrics.riskRewardRatio.toFixed(2)} : 1</strong>
+                    </div>
+                  </div>
+
+                  <div className="metric-summary-row">
+                    <div className="metric-chip positive">
+                      Gross Profits:{" "}
+                      {metrics.targetCurrency === "USD" ? "$" : "₹"}
+                      {metrics.grossProfit.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                      })}
+                    </div>
+                    <div className="metric-chip negative">
+                      Gross Losses: -
+                      {metrics.targetCurrency === "USD" ? "$" : "₹"}
+                      {Math.abs(metrics.grossLoss).toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="glass-card report-insights-card">

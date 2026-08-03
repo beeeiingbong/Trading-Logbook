@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -17,12 +17,7 @@ import { Brain, TrendingUp, ShieldCheck, Activity } from "lucide-react";
 import StatsGrid from "./StatsGrid";
 import { PRESET_MENTAL_STATES } from "../types";
 
-// The API returns trades shaped like { pnl, pnlPercentage, tradeDate, ... } —
-// not { profit, date, ... }. Reading the wrong field name doesn't throw,
-// it just silently evaluates to 0/undefined, which is why the equity curve
-// and psychology totals were flat. These two helpers are the single place
-// that resolves both the current API shape and the older demo-data shape.
-const getPnl = (trade) =>
+const getPnlRaw = (trade) =>
   Number(
     trade.profit !== undefined
       ? trade.profit
@@ -44,114 +39,133 @@ const getDateLabel = (trade) => {
   return raw.$date ? raw.$date.split("T")[0] : "";
 };
 
-export default function AnalyticsView({ trades, theme }) {
+export default function AnalyticsView({ trades = [], theme }) {
+  const [currencyMode, setCurrencyMode] = useState("convertToUSD");
+
+  const USD_TO_INR =
+    import.meta.env && import.meta.env.VITE_USD_INR
+      ? Number(import.meta.env.VITE_USD_INR)
+      : 82.5;
+
+  const convert = (amount, fromCurrency, toCurrency) => {
+    if (amount === undefined || amount === null) return 0;
+    if (fromCurrency === toCurrency) return Number(amount) || 0;
+    if (fromCurrency === "USD" && toCurrency === "INR")
+      return Number(amount) * USD_TO_INR;
+    if (fromCurrency === "INR" && toCurrency === "USD")
+      return Number(amount) / USD_TO_INR;
+    return Number(amount) || 0;
+  };
+
+  const detectCurrency = (t) =>
+    t.currency || (t.market === "Indian Market" ? "INR" : "USD");
+
+  const getPnl = (trade) => {
+    const raw = getPnlRaw(trade);
+    const curr = detectCurrency(trade) || "USD";
+    if (currencyMode === "convertToUSD") return convert(raw, curr, "USD");
+    if (currencyMode === "convertToINR") return convert(raw, curr, "INR");
+    return raw;
+  };
+
+  const targetCurrencySymbol =
+    currencyMode === "convertToINR"
+      ? "₹"
+      : currencyMode === "convertToUSD"
+        ? "$"
+        : "";
+
   const isLight = theme === "light";
   const gridStroke = isLight
     ? "rgba(2, 18, 36, 0.08)"
-    : "rgba(255, 255, 255, 0.08)";
-  const tickStroke = isLight
-    ? "rgba(2, 18, 36, 0.5)"
-    : "rgba(255, 255, 255, 0.35)";
+    : "rgba(255,255,255,0.08)";
+  const tickStroke = isLight ? "rgba(2,18,36,0.5)" : "rgba(255,255,255,0.35)";
 
-  const getEquityData = () => {
-    if (trades.length === 0) return [];
+  // Equity data
+  const equityData = (() => {
+    if (!trades || trades.length === 0) return [];
     const sorted = [...trades].sort(
       (a, b) => getDateValue(a) - getDateValue(b),
     );
-    let runningSum = 0;
-    return sorted.map((t, idx) => {
-      const profit = getPnl(t);
-      runningSum += profit;
+    let running = 0;
+    return sorted.map((t, i) => {
+      const p = getPnl(t);
+      running += p;
       return {
-        tradeIndex: idx + 1,
-        tradeName: `#${idx + 1} (${t.instrument})`,
+        tradeIndex: i + 1,
         date: getDateLabel(t),
-        profit: parseFloat(profit.toFixed(2)),
-        balance: parseFloat(runningSum.toFixed(2)),
+        profit: Number(p.toFixed(2)),
+        balance: Number(running.toFixed(2)),
       };
     });
-  };
+  })();
 
-  const getOutcomeData = () => {
+  const netBalance = equityData[equityData.length - 1]?.balance || 0;
+
+  const outcomeData = (() => {
     const wins = trades.filter((t) => t.outcome === "Win").length;
     const losses = trades.filter((t) => t.outcome === "Loss").length;
     const be = trades.filter((t) => t.outcome === "Break-even").length;
-
     return [
       { name: "Wins", value: wins, color: "#10b981" },
       { name: "Losses", value: losses, color: "#f43f5e" },
       { name: "Break-even", value: be, color: "#00c8ff" },
-    ].filter((item) => item.value > 0);
-  };
+    ].filter((it) => it.value > 0);
+  })();
 
-  const getMentalStateImpact = () => {
-    const stateMap = {};
-    PRESET_MENTAL_STATES.forEach((state) => {
-      stateMap[state.label] = { totalPnl: 0, count: 0, wins: 0 };
-    });
-
+  const mentalStateData = (() => {
+    const map = {};
+    PRESET_MENTAL_STATES.forEach(
+      (s) => (map[s.label] = { totalPnl: 0, count: 0, wins: 0 }),
+    );
     trades.forEach((t) => {
-      const profit = getPnl(t);
-      (t.mentalStates || []).forEach((stateLabel) => {
-        if (!stateMap[stateLabel]) {
-          stateMap[stateLabel] = { totalPnl: 0, count: 0, wins: 0 };
-        }
-        stateMap[stateLabel].count += 1;
-        stateMap[stateLabel].totalPnl += profit;
-        if (t.outcome === "Win") {
-          stateMap[stateLabel].wins += 1;
-        }
+      const p = getPnl(t);
+      (t.mentalStates || []).forEach((label) => {
+        if (!map[label]) map[label] = { totalPnl: 0, count: 0, wins: 0 };
+        map[label].count += 1;
+        map[label].totalPnl += p;
+        if (t.outcome === "Win") map[label].wins += 1;
       });
     });
-
-    return Object.entries(stateMap)
-      .map(([label, stats]) => ({
-        state: label,
-        totalPnl: parseFloat(stats.totalPnl.toFixed(2)),
-        avgPnl:
-          stats.count > 0
-            ? parseFloat((stats.totalPnl / stats.count).toFixed(2))
-            : 0,
-        count: stats.count,
-        winRate:
-          stats.count > 0 ? Math.round((stats.wins / stats.count) * 100) : 0,
+    return Object.entries(map)
+      .map(([state, s]) => ({
+        state,
+        totalPnl: Number(s.totalPnl.toFixed(2)),
+        avgPnl: s.count ? Number((s.totalPnl / s.count).toFixed(2)) : 0,
+        count: s.count,
+        winRate: s.count ? Math.round((s.wins / s.count) * 100) : 0,
         emoji:
-          PRESET_MENTAL_STATES.find((s) => s.label === label)?.emoji || "💭",
+          PRESET_MENTAL_STATES.find((x) => x.label === state)?.emoji || "💭",
       }))
-      .filter((item) => item.count > 0)
+      .filter((x) => x.count > 0)
       .sort((a, b) => b.totalPnl - a.totalPnl);
-  };
-
-  const equityData = getEquityData();
-  const outcomeData = getOutcomeData();
-  const mentalStateData = getMentalStateImpact();
-  const netBalance = equityData[equityData.length - 1]?.balance || 0;
+  })();
 
   const CustomTooltip = ({ active, payload }) => {
-    if (active && payload && payload.length) {
-      const data = payload[0].payload;
-      return (
-        <div className="tooltip-card">
-          <p className="tooltip-label">
-            {data.date || `Trade ${data.tradeIndex}`}
-          </p>
-          <p>
-            P&L:{" "}
-            <span
-              className={
-                data.profit >= 0 ? "tooltip-positive" : "tooltip-negative"
-              }
-            >
-              {data.profit >= 0 ? "+" : ""}${data.profit.toLocaleString()}
-            </span>
-          </p>
-          <p className="tooltip-small">
-            Running Equity: <strong>${data.balance.toLocaleString()}</strong>
-          </p>
-        </div>
-      );
-    }
-    return null;
+    if (!active || !payload || !payload.length) return null;
+    const d = payload[0].payload;
+    return (
+      <div className="tooltip-card">
+        <p className="tooltip-label">{d.date || "Trade " + d.tradeIndex}</p>
+        <p>
+          P&L:{" "}
+          <span
+            className={d.profit >= 0 ? "tooltip-positive" : "tooltip-negative"}
+          >
+            {d.profit >= 0 ? "+" : ""}
+            {targetCurrencySymbol}
+            {d.profit.toLocaleString()}
+          </span>
+        </p>
+        <p className="tooltip-small">
+          Running Equity:{" "}
+          <strong>
+            {targetCurrencySymbol}
+            {d.balance.toLocaleString()}
+          </strong>
+        </p>
+      </div>
+    );
   };
 
   return (
@@ -169,7 +183,7 @@ export default function AnalyticsView({ trades, theme }) {
 
       <StatsGrid trades={trades} />
 
-      {trades.length === 0 ? (
+      {!trades || trades.length === 0 ? (
         <div className="empty-panel">
           <Activity className="empty-icon" />
           <h3>No Analytics Data Available</h3>
@@ -195,7 +209,8 @@ export default function AnalyticsView({ trades, theme }) {
                     : "chart-badge negative"
                 }
               >
-                Net Balance: {netBalance >= 0 ? "+" : ""}$
+                Net Balance: {netBalance >= 0 ? "+" : ""}
+                {targetCurrencySymbol}
                 {netBalance.toLocaleString()}
               </div>
             </div>
@@ -239,7 +254,7 @@ export default function AnalyticsView({ trades, theme }) {
                     cursor={{
                       stroke: isLight
                         ? "rgba(2, 18, 36, 0.15)"
-                        : "rgba(255, 255, 255, 0.15)",
+                        : "rgba(255,255,255,0.15)",
                       strokeWidth: 1,
                     }}
                   />
@@ -282,12 +297,12 @@ export default function AnalyticsView({ trades, theme }) {
                     ))}
                   </Pie>
                   <Tooltip
-                    formatter={(value) => [`${value} trades`, "Count"]}
+                    formatter={(value) => [String(value) + " trades", "Count"]}
                     contentStyle={{
                       backgroundColor: isLight ? "#ffffff" : "#090d16",
                       border: isLight
-                        ? "1px solid rgba(2, 18, 36, 0.12)"
-                        : "1px solid rgba(255, 255, 255, 0.1)",
+                        ? "1px solid rgba(2,18,36,0.12)"
+                        : "1px solid rgba(255,255,255,0.1)",
                       borderRadius: "12px",
                       color: isLight ? "#021124" : "#fff",
                     }}
@@ -330,6 +345,27 @@ export default function AnalyticsView({ trades, theme }) {
                   Profit / loss broken down by mindset.
                 </div>
               </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <small style={{ color: "var(--muted)" }}>Currency:</small>
+                <button
+                  onClick={() => setCurrencyMode("convertToUSD")}
+                  className={currencyMode === "convertToUSD" ? "active" : ""}
+                >
+                  USD
+                </button>
+                <button
+                  onClick={() => setCurrencyMode("convertToINR")}
+                  className={currencyMode === "convertToINR" ? "active" : ""}
+                >
+                  INR
+                </button>
+                <button
+                  onClick={() => setCurrencyMode("asRecorded")}
+                  className={currencyMode === "asRecorded" ? "active" : ""}
+                >
+                  As Recorded
+                </button>
+              </div>
             </div>
 
             {mentalStateData.length === 0 ? (
@@ -343,12 +379,12 @@ export default function AnalyticsView({ trades, theme }) {
                     const positive = item.totalPnl >= 0;
                     return (
                       <div
+                        key={item.state}
                         className={
                           positive
                             ? "mental-state-item positive"
                             : "mental-state-item negative"
                         }
-                        key={item.state}
                       >
                         <div className="mental-state-meta">
                           <span className="mental-state-icon">
@@ -359,8 +395,11 @@ export default function AnalyticsView({ trades, theme }) {
                               {item.state}
                             </div>
                             <div className="mental-state-subtitle">
-                              {item.count} trades · Avg {positive ? "+" : ""}$
-                              {item.avgPnl}
+                              {item.count} trades · Avg {positive ? "+" : ""}
+                              {targetCurrencySymbol}
+                              {Math.abs(item.avgPnl).toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                              })}
                             </div>
                           </div>
                         </div>
@@ -371,7 +410,11 @@ export default function AnalyticsView({ trades, theme }) {
                               : "mental-state-score negative"
                           }
                         >
-                          {positive ? "+" : ""}${item.totalPnl.toLocaleString()}
+                          {positive ? "+" : ""}
+                          {targetCurrencySymbol}
+                          {Math.abs(item.totalPnl).toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                          })}
                           <span className="mental-state-winrate">
                             Win {item.winRate}%
                           </span>
@@ -406,12 +449,15 @@ export default function AnalyticsView({ trades, theme }) {
                         tick={{ fill: tickStroke, fontSize: 10 }}
                       />
                       <Tooltip
-                        formatter={(value) => [`$${value}`, "Total P&L"]}
+                        formatter={(value) => [
+                          String(targetCurrencySymbol) + String(value),
+                          "Total P&L",
+                        ]}
                         contentStyle={{
                           backgroundColor: isLight ? "#ffffff" : "#090d16",
                           border: isLight
-                            ? "1px solid rgba(2, 18, 36, 0.12)"
-                            : "1px solid rgba(255, 255, 255, 0.1)",
+                            ? "1px solid rgba(2,18,36,0.12)"
+                            : "1px solid rgba(255,255,255,0.1)",
                           borderRadius: "12px",
                           color: isLight ? "#021124" : "#fff",
                         }}
@@ -423,8 +469,8 @@ export default function AnalyticsView({ trades, theme }) {
                             key={entry.state}
                             fill={
                               entry.totalPnl >= 0
-                                ? "rgba(16, 185, 129, 0.45)"
-                                : "rgba(244, 63, 94, 0.45)"
+                                ? "rgba(16,185,129,0.45)"
+                                : "rgba(244,63,94,0.45)"
                             }
                             stroke={entry.totalPnl >= 0 ? "#10b981" : "#f43f5e"}
                             strokeWidth={1}
