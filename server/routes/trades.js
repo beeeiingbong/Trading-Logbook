@@ -31,7 +31,11 @@ router.post(
   upload.array("mentalStateImages", 5),
   tradeController.createTrade,
 );
-router.put("/:id", tradeController.updateTrade);
+router.put(
+  "/:id",
+  upload.array("mentalStateImages", 5),
+  tradeController.updateTrade,
+);
 router.delete("/:id", tradeController.deleteTrade);
 
 module.exports = router;

@@ -217,8 +217,69 @@ const getTradeById = async (req, res) => {
 
 const updateTrade = async (req, res) => {
   try {
+    const mentalStates = Array.isArray(req.body.mentalStates)
+      ? req.body.mentalStates
+      : req.body.mentalStates
+        ? JSON.parse(req.body.mentalStates)
+        : [];
+
+    const imagePaths = (req.files || []).map(
+      (file) => `/uploads/${file.filename}`,
+    );
+
+    const market = req.body.market || undefined;
+    const tradingType = req.body.tradingType || undefined;
+    const currency = req.body.currency || undefined;
+    const quantity =
+      req.body.quantity !== undefined
+        ? parseFloat(req.body.quantity)
+        : undefined;
+    const optionType = req.body.optionType || undefined;
+    const strikePrice = req.body.strikePrice
+      ? parseFloat(req.body.strikePrice)
+      : undefined;
+
+    const tradeData = {};
+    if (market !== undefined) tradeData.market = market;
+    if (tradingType !== undefined) tradeData.tradingType = tradingType;
+    if (currency !== undefined) tradeData.currency = currency;
+    if (quantity !== undefined && !isNaN(quantity))
+      tradeData.quantity = quantity;
+    if (optionType !== undefined) tradeData.optionType = optionType;
+    if (strikePrice !== undefined && !isNaN(strikePrice))
+      tradeData.strikePrice = strikePrice;
+    if (req.body.instrument !== undefined)
+      tradeData.instrument = req.body.instrument;
+    if (req.body.entryPrice !== undefined)
+      tradeData.entryPrice = parseFloat(req.body.entryPrice);
+    if (req.body.exitPrice !== undefined)
+      tradeData.exitPrice = parseFloat(req.body.exitPrice);
+    if (req.body.type !== undefined) tradeData.type = req.body.type;
+    if (req.body.outcome !== undefined) tradeData.outcome = req.body.outcome;
+    if (req.body.notes !== undefined) tradeData.notes = req.body.notes;
+    if (req.body.tradeDate !== undefined)
+      tradeData.tradeDate = req.body.tradeDate
+        ? new Date(req.body.tradeDate)
+        : undefined;
+    if (req.body.pnl !== undefined) tradeData.pnl = parseFloat(req.body.pnl);
+    if (req.body.pnlPercentage !== undefined)
+      tradeData.pnlPercentage = parseFloat(req.body.pnlPercentage);
+    if (mentalStates && mentalStates.length)
+      tradeData.mentalStates = mentalStates;
+
     if (isMongoConnected()) {
-      const trade = await Trade.findByIdAndUpdate(req.params.id, req.body, {
+      // fetch existing to merge images if necessary
+      const existing = await Trade.findById(req.params.id);
+      if (!existing) return res.status(404).json({ error: "Trade not found" });
+
+      if (imagePaths.length > 0) {
+        const existingImages = Array.isArray(existing.mentalStateImages)
+          ? existing.mentalStateImages
+          : [];
+        tradeData.mentalStateImages = existingImages.concat(imagePaths);
+      }
+
+      const trade = await Trade.findByIdAndUpdate(req.params.id, tradeData, {
         new: true,
         runValidators: true,
       });
@@ -227,14 +288,23 @@ const updateTrade = async (req, res) => {
       }
       return res.status(200).json(trade);
     }
-    // const index = inMemoryTrades.findIndex(
-    //   (t) => t._id === req.params.id || t.id === req.params.id,
-    // );
-    // if (index === -1) {
-    //   return res.status(404).json({ error: "Trade not found" });
-    // }
-    // inMemoryTrades[index] = { ...inMemoryTrades[index], ...req.body };
-    // res.status(200).json(inMemoryTrades[index]);
+
+    // in-memory fallback
+    const index = inMemoryTrades.findIndex(
+      (t) => t._id === req.params.id || t.id === req.params.id,
+    );
+    if (index === -1) {
+      return res.status(404).json({ error: "Trade not found" });
+    }
+    const existing = inMemoryTrades[index];
+    const merged = { ...existing, ...tradeData };
+    if (imagePaths.length > 0) {
+      merged.mentalStateImages = (existing.mentalStateImages || []).concat(
+        imagePaths,
+      );
+    }
+    inMemoryTrades[index] = merged;
+    res.status(200).json(merged);
   } catch (error) {
     res.status(400).json({ error: error.message });
   }
